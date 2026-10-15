@@ -1,3 +1,6 @@
+import Mathlib.Logic.Equiv.List
+import Mathlib.Tactic.DeriveCountable
+
 ----------------------------------------------------------------------------------------------------
 -- PRSPDL Syntax
 ----------------------------------------------------------------------------------------------------
@@ -76,12 +79,12 @@ notation:50 "[" α "] " φ => box α φ
 -- Derived Control Structures
 ----------------------------------------------------------------------------------------------------
 
-/-- skip α ≡ ⊤ ?
+/-- skip ≡ ⊤ ?
 -/
 abbrev skip : Program :=
   ⊤' ?
 
-/-- fail α ≡ ⊥ ?
+/-- fail ≡ ⊥ ?
 -/
 abbrev fail : Program :=
   ⊥' ?
@@ -90,7 +93,13 @@ abbrev fail : Program :=
 -- Formulae Enumeration
 ----------------------------------------------------------------------------------------------------
 
--- TODO: Remove axioms
-axiom encode : Formula → Nat
-axiom decode : Nat → Option Formula
-axiom countable : ∀ {φ}, decode (encode φ) = some φ
+instance : Countable Char :=
+  Function.Injective.countable (f := Char.toNat) (λ _ _ h => Char.ext (UInt32.toNat_inj.mp h))
+
+instance : Countable String :=
+  Function.Injective.countable (f := String.toList) (λ _ _ h => String.ext h)
+
+deriving instance Countable for Formula, Program
+
+noncomputable instance : Encodable Formula :=
+  Encodable.ofCountable Formula

@@ -15,7 +15,7 @@ def insert : Option Formula → Set Formula → Set Formula
 
 def delta (Γ : Set Formula) : Nat → Set Formula
   | 0 => Γ
-  | n + 1 => insert (decode n) (delta Γ n)
+  | n + 1 => insert (Encodable.decode n) (delta Γ n)
 
 def max (Γ : Set Formula) : Set Formula :=
   ⋃ n, delta Γ n
@@ -184,9 +184,9 @@ lemma max_is_maximal_consistent : ∀ {Γ : Set Formula},
       delta_preserves_consistency h_consistent
     exact h_delta_consistent h_delta_inconsistent
   . intros φ h_not_in h_consistent_with_phi
-    have ⟨n, h_decode⟩ : ∃ n, decode n = some φ := by
-      use encode φ
-      exact countable
+    have ⟨n, h_decode⟩ : ∃ n, Encodable.decode n = some φ := by
+      use Encodable.encode φ
+      exact Encodable.encodek φ
     have h_delta_succ : delta Γ (n + 1) = insert (some φ) (delta Γ n) := by rw [delta, h_decode]
     rw [insert] at h_delta_succ
     split_ifs at h_delta_succ with h_cons
