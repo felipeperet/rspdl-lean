@@ -31,7 +31,7 @@ lemma deduction_consistency_aux : ∀ {Γ : Set Formula} {φ : Formula},
       apply Axiom.contradiction
     exact Deduction.modusPonens h₃ h₄
   . intros h_inconsistent
-    simp only [IsConsistent, Decidable.not_not] at h_inconsistent
+    rewrite [IsConsistent, Decidable.not_not] at h_inconsistent
     have h_imp : Γ ⊢ ((¬ φ) → ⊥') := deduction_theorem h_inconsistent
     apply Deduction.modusPonens h_imp
     apply Deduction.axiom'
@@ -41,7 +41,7 @@ lemma deduction_consistency : ∀ {φ : Formula},
     ((⊢ φ) ↔ ¬ IsConsistent {¬ φ}) := by
   intros φ
   have h : (∅ ⊢ φ) ↔ ¬ IsConsistent (∅ ∪ {¬ φ}) := @deduction_consistency_aux ∅ φ
-  simp only [Set.empty_union] at h
+  rewrite [Set.empty_union] at h
   exact h
 
 def MaximalConsistentSet : Type :=
@@ -109,7 +109,7 @@ lemma mcs_is_closed : ∀ {Γ : MaximalConsistentSet} {φ : Formula},
   by_contra h_not_in
   obtain ⟨h_cons, h_max⟩ := Γ.property
   have h_phi_incons : ¬ IsConsistent (Γ.val ∪ {φ}) := h_max h_not_in
-  simp only [IsConsistent, not_not] at h_phi_incons
+  rewrite [IsConsistent, not_not] at h_phi_incons
   have h_cut : Γ.val ⊢ ⊥' := cut_admissibility h_deriv h_phi_incons
   exact h_cons h_cut
 
@@ -123,10 +123,10 @@ lemma list_conjunction_in_mcs : ∀ {Γ : MaximalConsistentSet} {L : List Formul
   intros Γ L h
   induction L with
   | nil =>
-      simp only [list_conjunction]
+      rewrite [list_conjunction]
       exact mcs_complete false_not_in_mcs
   | cons ψ tail ih =>
-      simp only [list_conjunction]
+      rewrite [list_conjunction]
       have hψ : ψ ∈ Γ.val := h ψ (.head tail)
       have htail : list_conjunction tail ∈ Γ.val := ih (λ φ hφ => h φ (List.mem_cons_of_mem ψ hφ))
       exact mcs_is_closed
@@ -164,7 +164,7 @@ lemma semantic_interpretation_sound : ∀ {Γ : Set Formula} {φ : Formula},
       tauto
   | necessitation _ ih =>
       intro _
-      simp only [semantic_interpretation]
+      rewrite [semantic_interpretation]
       exact not_not.mpr (ih (by simp))
 
 lemma empty_consistent : IsConsistent ∅ :=

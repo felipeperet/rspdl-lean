@@ -8,8 +8,8 @@ open Classical Program
 -- Axiomatic System for RSPDL₀ (Hilbert-style with context)
 ----------------------------------------------------------------------------------------------------
 
-/- This is a fragment called RSPDL₀. In this fragment, we do not allow the use of the operators of
-   test (?), iteration (*) and parallel composition (‖).
+/- This is a fragment called RSPDL₀, without test (?), iteration (*) and parallel composition (‖):
+   no axiom mentions them, so here they behave like atomic programs.
 -/
 inductive Axiom : Formula → Prop where
   -- Propositional Logic Axioms
@@ -24,7 +24,7 @@ inductive Axiom : Formula → Prop where
   | negElim φ : Axiom ((¬ φ) → (φ → ⊥'))
   -- Classical Logic Axiom
   | classicalReductio φ : Axiom (((¬ φ) → ⊥') → φ)
-  -- Modal Axioms
+  -- Modal Logic Axioms
   | duality α φ : Axiom ((⟨α⟩ φ) ↔ ¬ ([α] ¬ φ))
   -- Axiom 2
   | modalK α φ₁ φ₂ : Axiom (([α] (φ₁ → φ₂)) → (([α] φ₁) → ([α] φ₂)))
@@ -44,9 +44,6 @@ inductive Axiom : Formula → Prop where
   -- Axiom 7
   | sameDomain : Axiom ((⟨r₁⟩ ⊤') ↔ (⟨r₂⟩ ⊤'))
   | sameDomain₂ : Axiom ((⟨s₁⟩ ⊤') ↔ (⟨s₂⟩ ⊤'))
-  -- Axiom 8
-  | unicity φ : Axiom ((⟨s₁ ; r₁⟩ φ) ↔ ([s₁ ; r₁] φ))
-  | unicity₂ φ : Axiom ((⟨s₂ ; r₂⟩ φ) ↔ ([s₂ ; r₂] φ))
   -- Axiom 9
   | storeRestoreId φ : Axiom (([s₁ ; r₂] φ) → φ)
   -- Axiom 10
@@ -216,6 +213,14 @@ theorem cut_admissibility : ∀ {Γ : Set Formula} {φ ψ : Formula},
 --- Propositional Logic Lemmas
 ----------------------------------------------------------------------------------------------------
 
+lemma top_derivable :
+    ⊢ ⊤' := by
+  show ⊢ ¬ ⊥'
+  apply
+    Deduction.modusPonens
+      (Deduction.axiom' (Axiom.axiomI ⊥'))
+      (Deduction.axiom' (Axiom.negIntro ⊥'))
+
 lemma iff_mp {Γ : Set Formula} {φ ψ : Formula} :
     (Γ ⊢ (φ ↔ ψ)) →
     (Γ ⊢ (φ → ψ)) := by
@@ -230,7 +235,8 @@ lemma iff_mpr {Γ : Set Formula} {φ ψ : Formula} :
   exact Deduction.modusPonens h
     (Deduction.axiom' (Axiom.conjElimR (φ → ψ) (ψ → φ)))
 
-lemma double_neg_elim (φ : Formula) : ⊢ (((¬ (¬ φ)) → φ)) := by
+lemma double_neg_elim (φ : Formula) :
+    ⊢ (((¬ (¬ φ)) → φ)) := by
   apply deduction_theorem
   apply Deduction.modusPonens
   · apply deduction_theorem
@@ -246,6 +252,25 @@ lemma double_neg_elim (φ : Formula) : ⊢ (((¬ (¬ φ)) → φ)) := by
   · apply Deduction.axiom'
     exact Axiom.classicalReductio φ
 
+lemma double_neg_intro (φ : Formula) :
+    ⊢ (φ → ¬ ¬ φ) := by
+  apply deduction_theorem
+  apply Deduction.modusPonens
+  · apply deduction_theorem
+    have h_φ : (∅ ∪ {φ}) ∪ {¬ φ} ⊢ φ :=
+      @Deduction.premise ((∅ ∪ {φ}) ∪ {¬ φ}) φ (by simp)
+    have h_neg_φ : (∅ ∪ {φ}) ∪ {¬ φ} ⊢ ¬ φ :=
+      @Deduction.premise ((∅ ∪ {φ}) ∪ {¬ φ}) (¬ φ) (by simp)
+    have h_step : (∅ ∪ {φ}) ∪ {¬ φ} ⊢ (¬ φ) → (φ ∧ ¬ φ) :=
+      Deduction.modusPonens h_φ
+        (Deduction.axiom' (Axiom.conjIntro φ (¬ φ)))
+    have h_conj : (∅ ∪ {φ}) ∪ {¬ φ} ⊢ (φ ∧ ¬ φ) :=
+      Deduction.modusPonens h_neg_φ h_step
+    exact Deduction.modusPonens h_conj
+      (Deduction.axiom' (Axiom.contradiction φ))
+  · apply Deduction.axiom'
+    exact Axiom.negIntro (¬ φ)
+
 lemma explosion : ∀ {Γ : Set Formula} {φ : Formula},
     (Γ ⊢ ⊥') →
     Γ ⊢ φ := by
@@ -254,7 +279,8 @@ lemma explosion : ∀ {Γ : Set Formula} {φ : Formula},
           (deduction_theorem (monotonicity h))
           (Deduction.axiom' (Axiom.classicalReductio φ))
 
-lemma false_impl : ∀ {φ : Formula}, ⊢ ⊥' → φ := by
+lemma false_impl : ∀ {φ : Formula},
+    ⊢ ⊥' → φ := by
   intros φ
   apply deduction_theorem
   apply Deduction.modusPonens _ (Deduction.axiom' (Axiom.classicalReductio φ))
@@ -306,7 +332,8 @@ lemma impl_chain : ∀ {φ ψ χ : Formula},
       (weakening (Set.empty_subset _) h₁)
   · exact weakening (Set.empty_subset _) h₂
 
-lemma disj_intro_left : ∀ {φ ψ : Formula}, ⊢ (φ → (φ ∨ ψ)) := by
+lemma disj_intro_left : ∀ {φ ψ : Formula},
+    ⊢ (φ → (φ ∨ ψ)) := by
   intros φ ψ
   let θ := (¬ φ) ∧ (¬ ψ)
   show ∅ ⊢ (φ → ¬ θ)
@@ -326,7 +353,8 @@ lemma disj_intro_left : ∀ {φ ψ : Formula}, ⊢ (φ → (φ ∨ ψ)) := by
     exact Deduction.modusPonens h_conj (Deduction.axiom' (Axiom.contradiction φ))
   · exact Deduction.axiom' (Axiom.negIntro θ)
 
-lemma disj_intro_right : ∀ {φ ψ : Formula}, ⊢ (ψ → (φ ∨ ψ)) := by
+lemma disj_intro_right : ∀ {φ ψ : Formula},
+    ⊢ (ψ → (φ ∨ ψ)) := by
   intros φ ψ
   let θ := (¬ φ) ∧ (¬ ψ)
   show ∅ ⊢ (ψ → ¬ θ)
@@ -348,7 +376,7 @@ lemma disj_intro_right : ∀ {φ ψ : Formula}, ⊢ (ψ → (φ ∨ ψ)) := by
 
 lemma disj_from_neg_imp : ∀ {Γ : Set Formula} {φ ψ : Formula},
     (Γ ∪ {¬ φ} ⊢ ψ) →
-    (Γ ⊢ disj φ ψ) := by
+    (Γ ⊢ φ ∨ ψ) := by
   intros Γ φ ψ h
   let θ := (¬ φ) ∧ (¬ ψ)
   suffices Γ ⊢ ¬ θ from this
@@ -463,8 +491,7 @@ lemma neg_diamond_to_box_neg (α : Program) (φ : Formula) :
   simp [box]
   exact contrapositive (diamond_monotonicity (double_neg_elim φ))
 
-lemma box_of_derivation :
-    ∀ {Γ : Set Formula} {α : Program} {Δ : Set Formula} {φ : Formula},
+lemma box_of_derivation : ∀ {Γ : Set Formula} {α : Program} {Δ : Set Formula} {φ : Formula},
     (Δ ⊢ φ) →
     (∀ ψ ∈ Δ, ([α] ψ) ∈ Γ) →
     Γ ⊢ ([α] φ) := by

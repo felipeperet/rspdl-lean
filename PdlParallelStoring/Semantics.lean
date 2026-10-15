@@ -67,7 +67,7 @@ class Standard (M : Model) extends Standard₀ M where
 /-- A set of structured states is a triple (S, E, ⋆) where:
       - S is a non-empty set,
       - E is an equivalence relation on S,
-      - ⋆ : S × S → 𝒫(S) associates each pair of states with a set of possible combinations,
+      - ⋆ : S × S → 𝒫 (S) associates each pair of states with a set of possible combinations,
       - ⋆ is separated: if t ∈ w ⋆ s and t ∈ w' ⋆ s', then w = w' and s = s'
                         (each state has at most one decomposition),
       - ⋆ is serial: for all w s, there exists t ∈ w ⋆ s
@@ -102,8 +102,8 @@ instance {F : Frame} [SF : Structured F] : State F.W := SF.S
       - R(r₁)(s', t') iff ∃ s t, s' ∈ s ⋆ t ∧ t' = s  (retrieve first coordinate),
       - R(r₂)(s', t') iff ∃ s t, s' ∈ s ⋆ t ∧ t' = t  (retrieve second coordinate).
 
-    Note: with set-valued ⋆, the store programs are non-deterministic (there may be
-    multiple ways to combine two states), while the retrieve programs are deterministic
+    Note: the store programs are non-deterministic (the other coordinate can be any state, and
+    there may be multiple ways to combine two states), while the retrieve programs are deterministic
     (each combined state has at most one decomposition, by the separated condition).
 -/
 class Proper (F : Frame) extends Structured F where
@@ -160,56 +160,9 @@ def semEquiv (φ₁ φ₂ : Formula) : Prop :=
 
 infixl:50 " ≡ " => semEquiv
 
-----------------------------------------------------------------------------------------------------
--- Properties of Proper Frames
-----------------------------------------------------------------------------------------------------
-
-/-- Property I) R(s₁) ; R(r₁) = Id.
-
-    Storing into the first coordinate and then retrieving the first coordinate yields the
-    identity. -/
-@[simp]
-lemma s₁_comp_r₁ (F : Frame) [P : Proper F] : ∀ {s u : F.W},
-    Relation.Comp (F.R s₁) (F.R r₁) s u ↔ s = u := by
-  intros s u
-  constructor
-  . intro hcomp
-    obtain ⟨t, hs₁, hr₁⟩ := hcomp
-    rewrite [P.s₁] at hs₁
-    rewrite [P.r₁] at hr₁
-    obtain ⟨s₁, t₁, rfl, ht_mem⟩ := hs₁
-    obtain ⟨s₂, t₂, ht_mem₂, rfl⟩ := hr₁
-    exact (State.separated ht_mem ht_mem₂).1
-  . intro h_eq
-    subst h_eq
-    obtain ⟨z, hz⟩ := State.serial s s
-    exact ⟨z, P.s₁.mpr ⟨s, s, rfl, hz⟩, P.r₁.mpr ⟨s, s, hz, rfl⟩⟩
-
-/-- Property II) R(s₂) ; R(r₂) = Id.
-
-    Storing into the second coordinate and then retrieving the second coordinate yields the
-    identity. -/
-@[simp]
-lemma s₂_comp_r₂ (F : Frame) [P : Proper F] : ∀ {s u : F.W},
-    Relation.Comp (F.R s₂) (F.R r₂) s u ↔ s = u := by
-  intros s u
-  constructor
-  . intro hcomp
-    obtain ⟨t, hs₂, hr₂⟩ := hcomp
-    rewrite [P.s₂] at hs₂
-    rewrite [P.r₂] at hr₂
-    obtain ⟨s₁, t₁, rfl, ht_mem⟩ := hs₂
-    obtain ⟨s₂, t₂, ht_mem₂, rfl⟩ := hr₂
-    exact (State.separated ht_mem ht_mem₂).2
-  . intro h_eq
-    subst h_eq
-    obtain ⟨z, hz⟩ := State.serial s s
-    exact ⟨z, P.s₂.mpr ⟨s, s, rfl, hz⟩, P.r₂.mpr ⟨s, s, hz, rfl⟩⟩
-
-/-- Property III) R(s₁) ; R(r₂) = E.
-
-    Storing into the first coordinate and then retrieving the second coordinate relates
-    exactly the E-equivalent states. -/
+/-- Storing into the first coordinate and then retrieving the second coordinate relates exactly
+    the E-equivalent states.
+-/
 @[simp]
 lemma s₁_comp_r₂ (F : Frame) [P : Proper F] : ∀ {s t : F.W},
     Relation.Comp (F.R s₁) (F.R r₂) s t ↔ s ≈ t := by

@@ -46,4 +46,4 @@ def π₃ (α β γ : Program) (φ : Formula) : Program :=
 def π₄ (α β : Program ) : Program :=
   s₂ ;
   (α ‖ skip) ;
-  (s₂ ; (α ‖ skip) ; r₂) ∪ ((β ‖ skip) ; r₂)
+  ((s₂ ; (α ‖ skip) ; r₂) ∪ ((β ‖ skip) ; r₂))

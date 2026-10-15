@@ -10,7 +10,7 @@ lemma r₁_functional : ∀ {Γ Δ Ω : MaximalConsistentSet},
     canonicalRelation r₁ Γ Ω →
     Δ = Ω := by
   intros Γ Δ Ω h₁ h₂
-  simp only [canonicalRelation] at *
+  rewrite [canonicalRelation] at h₁ h₂
   apply Subtype.ext
   apply Set.ext
   intros φ
@@ -53,7 +53,7 @@ lemma r₂_functional : ∀ {Γ Δ Ω : MaximalConsistentSet},
     canonicalRelation r₂ Γ Ω →
     Δ = Ω := by
   intros Γ Δ Ω h₁ h₂
-  simp only [canonicalRelation] at *
+  rewrite [canonicalRelation] at h₁ h₂
   apply Subtype.ext
   apply Set.ext
   intros φ
@@ -102,7 +102,7 @@ lemma s₁r₂_symm : ∀ {Γ Δ : MaximalConsistentSet},
     canonicalRelation (s₁ ; r₂) Γ Δ →
     canonicalRelation (s₁ ; r₂) Δ Γ := by
   intros Γ Δ h
-  simp [canonicalRelation] at *
+  rewrite [canonicalRelation] at h ⊢
   intros φ h_in
   by_contra h_not_prov
   have h_neg_phi_in : (¬ φ) ∈ Γ.val := mcs_complete h_not_prov
@@ -120,7 +120,7 @@ lemma s₁r₂_trans : ∀ {Γ Δ Θ : MaximalConsistentSet},
     canonicalRelation (s₁ ; r₂) Δ Θ →
     canonicalRelation (s₁ ; r₂) Γ Θ := by
   intros Γ Δ Θ h₁ h₂
-  simp only [canonicalRelation] at *
+  rewrite [canonicalRelation] at h₁ h₂ ⊢
   intros φ h_in
   have h_iter : ([s₁ ; r₂] [s₁ ; r₂] φ) ∈ Γ.val := by
     apply mcs_is_closed
@@ -186,7 +186,7 @@ lemma star_exists : ∀ {Γ Δ₁ Δ₂ : MaximalConsistentSet},
     (Δ₂ ∈ reachableWorlds Γ) →
     ∃ Ω, canonicalRelation r₁ Ω Δ₁ ∧ canonicalRelation r₂ Ω Δ₂ := by
   intros Γ Δ₁ Δ₂ h_in₁ h_in₂
-  simp only [reachableWorlds] at h_in₁ h_in₂
+  rewrite [reachableWorlds] at h_in₁ h_in₂
   let S : Set Formula := {⟨r₁⟩ φ | φ ∈ Δ₁.val} ∪ {⟨r₂⟩ φ | φ ∈ Δ₂.val}
   have h_cons : IsConsistent S := by
     intros h_incons
@@ -241,17 +241,13 @@ lemma star_exists : ∀ {Γ Δ₁ Δ₂ : MaximalConsistentSet},
     have h_step₁ : {⟨r₁⟩ Φ} ⊢ (⟨r₂⟩ Ψ) → ⊥' := by
       have h_empty_union : ({⟨r₁⟩ Φ} ∪ {⟨r₂⟩ Ψ }) ⊢ ⊥' := by
         apply weakening
-        . simp only [Set.union_singleton]
+        . rewrite [Set.union_singleton]
           exact Set.Subset.rfl
         . apply weakening _ h_colapsed_deriv
           intro χ h_in
           cases h_in with
-          | inl h =>
-              right
-              exact h
-          | inr h =>
-              left
-              exact h
+          | inl h => right; exact h
+          | inr h => left; exact h
       apply deduction_theorem h_empty_union
     have h_step₂ : ∅ ⊢ (⟨r₁⟩ Φ) → (⟨r₂⟩ Ψ) → ⊥' := by
       apply deduction_theorem
@@ -278,7 +274,8 @@ lemma star_exists : ∀ {Γ Δ₁ Δ₂ : MaximalConsistentSet},
       (Deduction.modusPonens (Deduction.premise h_s₁_r₁_Φ)
         (weakening (Set.empty_subset _) h_step₅))
     have h_s₁r₂_neg_Ψ : ([s₁ ; r₂] ¬ Ψ) ∈ Δ₁.val := mcs_is_closed
-      (Deduction.modusPonens (Deduction.premise h_s₁_r₂_neg_Ψ)
+      (Deduction.modusPonens
+        (Deduction.premise h_s₁_r₂_neg_Ψ)
         (iff_mpr (Deduction.axiom' (Axiom.modalComposition s₁ r₂ (¬ Ψ)))))
     have h_Δ₁_Δ₂ : canonicalRelation (s₁ ; r₂) Δ₁ Δ₂ :=
       s₁r₂_trans (s₁r₂_symm h_in₁) h_in₂
@@ -296,19 +293,20 @@ lemma star_exists : ∀ {Γ Δ₁ Δ₂ : MaximalConsistentSet},
       . exact (Formula.diamond.inj hχ_eq).2 ▸ hχ_in
     exact mcs_no_contradiction h_Ψ_in_Δ₂ h_neg_Ψ_in_Δ₂
   obtain ⟨Ω, h_ext⟩ := lindenbaum h_cons
-  exact ⟨Ω,
-    λ {φ} h_box => by
-      by_contra h_not
-      have h_neg : (¬ φ) ∈ Δ₁.val := mcs_complete h_not
-      have h_dia : (⟨r₁⟩ (¬ φ)) ∈ Ω.val :=
-        h_ext (Set.mem_union_left _ ⟨¬ φ, h_neg, rfl⟩)
-      exact mcs_no_contradiction h_dia h_box,
-    λ {φ} h_box => by
-      by_contra h_not
-      have h_neg : (¬ φ) ∈ Δ₂.val := mcs_complete h_not
-      have h_dia : (⟨r₂⟩ (¬ φ)) ∈ Ω.val :=
-        h_ext (Set.mem_union_right _ ⟨¬ φ, h_neg, rfl⟩)
-      exact mcs_no_contradiction h_dia h_box⟩
+  exact
+    ⟨ Ω
+    , λ {φ} h_box => by
+          by_contra h_not
+          have h_neg : (¬ φ) ∈ Δ₁.val := mcs_complete h_not
+          have h_dia : (⟨r₁⟩ (¬ φ)) ∈ Ω.val :=
+            h_ext (Set.mem_union_left _ ⟨¬ φ, h_neg, rfl⟩)
+          exact mcs_no_contradiction h_dia h_box
+    , λ {φ} h_box => by
+          by_contra h_not
+          have h_neg : (¬ φ) ∈ Δ₂.val := mcs_complete h_not
+          have h_dia : (⟨r₂⟩ (¬ φ)) ∈ Ω.val :=
+            h_ext (Set.mem_union_right _ ⟨¬ φ, h_neg, rfl⟩)
+          exact mcs_no_contradiction h_dia h_box ⟩
 
 def generatedSubmodel (Γ : MaximalConsistentSet) : Model where
   F := {
@@ -323,7 +321,7 @@ lemma reach_closed : ∀ {Γ Δ Δ' : MaximalConsistentSet} {α : Program},
     canonicalRelation α Δ Δ' →
     Δ' ∈ reachableWorlds Γ := by
   intros Γ Δ Δ' α h_reach h_rel
-  simp only [reachableWorlds, Set.mem_setOf_eq] at *
+  rewrite [reachableWorlds, Set.mem_setOf_eq] at h_reach ⊢
   intro φ h_in
   have h_iter : ([s₁ ; r₂] [s₁ ; r₂] φ) ∈ Γ.val := mcs_is_closed
     (Deduction.modusPonens (Deduction.premise h_in)
@@ -333,6 +331,9 @@ lemma reach_closed : ∀ {Γ Δ Δ' : MaximalConsistentSet} {α : Program},
     (Deduction.modusPonens (Deduction.premise h_delta)
       (Deduction.axiom' (Axiom.equivSubsume α φ)))
   exact h_rel h_alpha
+
+def gamma_is_world (Γ : MaximalConsistentSet) : (generatedSubmodel Γ).F.W :=
+  ⟨Γ, s₁r₂_refl⟩
 
 instance generatedSubmodelState (Γ : MaximalConsistentSet) :
     State (reachableWorlds Γ) where
@@ -349,7 +350,7 @@ instance generatedSubmodelState (Γ : MaximalConsistentSet) :
     intro ⟨Δ₁, h₁⟩ ⟨Δ₂, h₂⟩
     obtain ⟨Ω, hΩ_r₁, hΩ_r₂⟩ := star_exists h₁ h₂
     exact ⟨⟨Ω, reach_closed h₁ (r₁_to_s₁ hΩ_r₁)⟩, hΩ_r₁, hΩ_r₂⟩
-  nonempty := ⟨⟨Γ, s₁r₂_refl⟩⟩
+  nonempty := ⟨gamma_is_world Γ⟩
 
 lemma has_r₁_decomp {Ω Δ : MaximalConsistentSet}
     (h : canonicalRelation r₁ Ω Δ) : (⟨r₁⟩ (¬ ⊥' : Formula)) ∈ Ω.val := by
@@ -398,7 +399,7 @@ instance generatedSubmodelProperStandard (Γ : MaximalConsistentSet) :
     apply propext
     constructor
     . intro h
-      simp [generatedSubmodel] at h ⊢
+      simp only [generatedSubmodel] at h ⊢
       have h_choice := canonicalStandard.choice (α := α) (β := β)
       simp only [canonicalModel, canonicalFrame] at h_choice
       rewrite [h_choice] at h
@@ -480,9 +481,6 @@ instance generatedSubmodelProperStandard (Γ : MaximalConsistentSet) :
       rw [← h_eq] at h_result
       exact h_result
 
-def gamma_is_world (Γ : MaximalConsistentSet) : (generatedSubmodel Γ).F.W :=
-  ⟨Γ, s₁r₂_refl⟩
-
 lemma submodel_truth_lemma_aux (Γ : MaximalConsistentSet) :
     ∀ (φ : Formula) (w : (generatedSubmodel Γ).F.W),
     ((generatedSubmodel Γ, w) ⊨ φ) ↔ φ ∈ w.val.val := by
@@ -491,31 +489,39 @@ lemma submodel_truth_lemma_aux (Γ : MaximalConsistentSet) :
   | false =>
       intro ⟨Ω, hΩ⟩
       constructor
-      · intro h; simp [satisfies] at h
-      · intro h; exact absurd (Deduction.premise h) Ω.property.1
+      · intro h
+        simp only [satisfies] at h
+      · intro h
+        exact absurd (Deduction.premise h) Ω.property.1
   | atom p =>
       intro ⟨Ω, hΩ⟩
       constructor
-      · intro h; simp [satisfies, generatedSubmodel, canonicalValuation] at h; exact h
-      · intro h; simp [satisfies, generatedSubmodel, canonicalValuation]; exact h
+      · intro h
+        simp only [satisfies, generatedSubmodel, canonicalValuation] at h
+        exact h
+      · intro h
+        simp only [satisfies, generatedSubmodel, canonicalValuation]
+        exact h
   | neg ψ ih =>
       intro ⟨Ω, hΩ⟩
       constructor
-      · intro h; simp [satisfies] at h
+      · intro h
+        rewrite [satisfies] at h
         exact mcs_complete ((ih ⟨Ω, hΩ⟩).not.mp h)
-      · intro h; simp [satisfies]
+      · intro h
+        rewrite [satisfies]
         exact λ h_sat => mcs_no_contradiction ((ih ⟨Ω, hΩ⟩).mp h_sat) h
   | conj ψ χ ih_ψ ih_χ =>
       intro ⟨Ω, hΩ⟩
       constructor
       · intro h
-        simp [satisfies] at h
+        rewrite [satisfies] at h
         exact mcs_is_closed
           (Deduction.modusPonens (Deduction.premise ((ih_χ ⟨Ω, hΩ⟩).mp h.2))
             (Deduction.modusPonens (Deduction.premise ((ih_ψ ⟨Ω, hΩ⟩).mp h.1))
               (Deduction.axiom' (Axiom.conjIntro ψ χ))))
       · intro h
-        simp [satisfies]
+        rewrite [satisfies]
         exact ⟨ (ih_ψ ⟨Ω, hΩ⟩).mpr (mcs_is_closed (Deduction.modusPonens (Deduction.premise h)
                   (Deduction.axiom' (Axiom.conjElimL ψ χ))))
               , (ih_χ ⟨Ω, hΩ⟩).mpr (mcs_is_closed (Deduction.modusPonens (Deduction.premise h)
@@ -524,16 +530,17 @@ lemma submodel_truth_lemma_aux (Γ : MaximalConsistentSet) :
       intro ⟨Ω, hΩ⟩
       constructor
       · intro h
-        simp [satisfies] at h
+        rewrite [satisfies] at h
         obtain ⟨⟨Δ, hΔ_reach⟩, h_rel, h_sat⟩ := h
         have hψ_in : ψ ∈ Δ.val := (ih ⟨Δ, hΔ_reach⟩).mp h_sat
         by_contra h_not
-        exact mcs_no_contradiction hψ_in
+        exact mcs_no_contradiction
+          hψ_in
           (h_rel (mcs_is_closed (Deduction.modusPonens
             (Deduction.premise (mcs_complete h_not))
             (weakening (Set.empty_subset _) (neg_diamond_to_box_neg α ψ)))))
       · intro h
-        simp [satisfies]
+        rewrite [satisfies]
         obtain ⟨Δ, h_rel, hψ⟩ := existence_lemma h
         have hΔ_reach : Δ ∈ reachableWorlds Γ := reach_closed hΩ h_rel
         exact ⟨⟨Δ, hΔ_reach⟩, h_rel, (ih ⟨Δ, hΔ_reach⟩).mpr hψ⟩
@@ -548,7 +555,7 @@ lemma submodel_truth_lemma_aux (Γ : MaximalConsistentSet) :
   | r₁ => trivial
   | r₂ => trivial
 
-lemma submodel_truth_lemma : ∀ {Γ : MaximalConsistentSet}
-    {w : (generatedSubmodel Γ).F.W} {φ : Formula},
+lemma submodel_truth_lemma :
+    ∀ {Γ : MaximalConsistentSet} {w : (generatedSubmodel Γ).F.W} {φ : Formula},
     ((generatedSubmodel Γ, w) ⊨ φ) ↔ φ ∈ w.val.val :=
   λ {Γ w φ} => submodel_truth_lemma_aux Γ φ w

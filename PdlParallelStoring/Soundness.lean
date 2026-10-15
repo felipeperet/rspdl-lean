@@ -302,60 +302,6 @@ lemma soundness_same_domain₂ :
     obtain ⟨z, hz⟩ := State.serial w w
     exact hAll z (P.s₁.mpr ⟨w, w, rfl, hz⟩)
 
-lemma soundness_unicity (φ : Formula) :
-    ⊨ (⟨s₁ ; r₁⟩ φ) ↔ ([s₁ ; r₁] φ) := by
-  intros _ _ M _ _ w
-  constructor
-  . intros hAnd
-    obtain ⟨hSat₁, hSat₂⟩ := hAnd
-    simp only [satisfies, Decidable.not_not] at hSat₁ hSat₂
-    obtain ⟨s, hRws, hSat₁⟩ := hSat₁
-    obtain ⟨x, hRwx, hNotSat⟩ := hSat₂
-    have hsEqw : s = w := by
-      rewrite [Standard₀.comp] at hRws
-      rewrite [s₁_comp_r₁] at hRws
-      exact hRws.symm
-    have hxEqw : x = w := by
-      rewrite [Standard₀.comp, s₁_comp_r₁] at hRwx
-      exact hRwx.symm
-    rewrite [hsEqw] at hSat₁
-    rewrite [hxEqw] at hNotSat
-    exact hNotSat hSat₁
-  . intros hSat
-    simp only [satisfies, Decidable.not_not, not_exists, not_and] at hSat
-    obtain ⟨hPos, hNeg⟩ := hSat
-    have hReach : M.F.R (s₁ ; r₁) w w := by rw [Standard₀.comp, s₁_comp_r₁]
-    have hPhiHolds : (M, w) ⊨ φ := hPos w hReach
-    have hPhiNotHolds : ¬ (M, w) ⊨ φ := hNeg w hReach
-    exact hPhiNotHolds hPhiHolds
-
-lemma soundness_unicity₂ (φ : Formula) :
-    ⊨ (⟨s₂ ; r₂⟩ φ) ↔ ([s₂ ; r₂] φ) := by
-  intros _ _ M _ _ w
-  constructor
-  . intros hAnd
-    obtain ⟨hSat₁, hSat₂⟩ := hAnd
-    simp only [satisfies, Decidable.not_not] at hSat₁ hSat₂
-    obtain ⟨s, hRws, hSat₁⟩ := hSat₁
-    obtain ⟨x, hRwx, hNotSat⟩ := hSat₂
-    have hsEqw : s = w := by
-      rewrite [Standard₀.comp] at hRws
-      rewrite [s₂_comp_r₂] at hRws
-      exact hRws.symm
-    have hxEqw : x = w := by
-      rewrite [Standard₀.comp, s₂_comp_r₂] at hRwx
-      exact hRwx.symm
-    rewrite [hsEqw] at hSat₁
-    rewrite [hxEqw] at hNotSat
-    exact hNotSat hSat₁
-  . intros hSat
-    simp only [satisfies, Decidable.not_not, not_exists, not_and] at hSat
-    obtain ⟨hPos, hNeg⟩ := hSat
-    have hReach : M.F.R (s₂ ; r₂) w w := by rw [Standard₀.comp, s₂_comp_r₂]
-    have hPhiHolds : (M, w) ⊨ φ := hPos w hReach
-    have hPhiNotHolds : ¬ (M, w) ⊨ φ := hNeg w hReach
-    exact hPhiNotHolds hPhiHolds
-
 lemma soundness_store_restore_id (φ : Formula) :
     ⊨ ([s₁ ; r₂] φ) → φ := by
   intros _ _ M _ _ w hAnd
@@ -404,11 +350,9 @@ lemma soundness_equiv_subsume (α : Program) (φ : Formula) :
       at hAll hEx
   obtain ⟨s, hRel, hPhiNotHolds⟩ := hEx
   have hReach : M.F.R (s₁ ; r₂) w s := by
-    rewrite [Standard₀.comp]
-    obtain ⟨z, hz⟩ := State.serial w s
-    exact ⟨z, PF.s₁.mpr ⟨w, s, rfl, hz⟩, PF.r₂.mpr ⟨w, s, hz, rfl⟩⟩
-  have hPhiHolds : (M, s) ⊨ φ := hAll s hReach
-  exact hPhiNotHolds hPhiHolds
+    rw [PS.comp, s₁_comp_r₂]
+    exact Structured.respects_equiv hRel
+  exact hPhiNotHolds (hAll s hReach)
 
 lemma soundness_modus_ponens (φ₁ φ₂ : Formula) (ih₁ : ⊨ φ₁) (ih₂ : ⊨ φ₁ → φ₂) :
     ⊨ φ₂ := by
@@ -468,8 +412,6 @@ theorem soundness_general :
       | temporalBackward₂ => apply soundness_temporal_backward₂
       | sameDomain => apply soundness_same_domain
       | sameDomain₂ => apply soundness_same_domain₂
-      | unicity => apply soundness_unicity
-      | unicity₂ => apply soundness_unicity₂
       | storeRestoreId => apply soundness_store_restore_id
       | storeRestoreDiamond => apply soundness_store_restore_diamond
       | storeRestoreIterate => apply soundness_store_restore_iterate

@@ -24,11 +24,11 @@ lemma list_disjunction_not_in_mcs : ∀ {L : List Formula} {Δ : MaximalConsiste
   induction L with
   | nil =>
       intro Δ _
-      simp only [list_disjunction]
+      rewrite [list_disjunction]
       exact false_not_in_mcs
   | cons φ rest ih =>
       intro Δ h_all
-      simp only [list_disjunction]
+      rewrite [list_disjunction]
       have h_φ_not : φ ∉ Δ.val := h_all φ (.head rest)
       have h_rest_not : list_disjunction rest ∉ Δ.val :=
         ih (λ ψ hψ => h_all ψ (.tail φ hψ))
@@ -100,7 +100,7 @@ instance canonicalStandard : Standard₀ canonicalModel where
               List.mem_map.mpr ⟨χ, hχ, rfl⟩, rfl⟩, rfl⟩
         have h_sub_neg : Δ'_β ⊆ ↑(box_list.map Formula.neg).toFinset := by
           intro χ hχ
-          simp only [Finset.mem_coe, List.mem_toFinset]
+          rewrite [Finset.mem_coe, List.mem_toFinset]
           exact h_mem_neg χ (hL_of_mem χ hχ)
         have h_deriv_neg : Δ'_α ∪ ↑(box_list.map Formula.neg).toFinset ⊢ ⊥' :=
           weakening (Set.union_subset_union_right _ h_sub_neg) h_deriv'
@@ -123,12 +123,13 @@ instance canonicalStandard : Standard₀ canonicalModel where
           exact (witness_of_spec χ (hL_S χ hχ_mem)).2
         exact list_disjunction_not_in_mcs h_witnesses_not_in h_disj_in
       obtain ⟨mid, h_ext⟩ := lindenbaum h_cons
-      exact ⟨mid,
-        λ h => h_ext (Set.mem_union_left _ h),
-        λ {φ} h_box => by
-          by_contra h_not
-          exact mcs_no_contradiction h_box
-            (h_ext (Set.mem_union_right _ ⟨φ, ⟨rfl, h_not⟩⟩))⟩
+      exact
+        ⟨ mid
+        , λ h => h_ext (Set.mem_union_left _ h)
+        , λ {φ} h_box => by
+              by_contra h_not
+              exact mcs_no_contradiction h_box
+                (h_ext (Set.mem_union_right _ ⟨φ, ⟨rfl, h_not⟩⟩)) ⟩
     · intro ⟨mid, hα, hβ⟩
       intro φ h_box_comp
       have h_comp_to_nested : Γ.val ⊢ ([α ; β] φ) → ([α] [β] φ) :=

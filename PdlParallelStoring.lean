@@ -10,3 +10,6 @@ import PdlParallelStoring.Completeness.Lindenbaum
 import PdlParallelStoring.Completeness.CanonicalModel
 import PdlParallelStoring.Completeness.GeneratedSubmodel
 import PdlParallelStoring.Completeness.Completeness
+import PdlParallelStoring.Functional.Semantics
+import PdlParallelStoring.Functional.AxiomaticSystem
+import PdlParallelStoring.Functional.Incompleteness
