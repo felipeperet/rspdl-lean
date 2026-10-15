@@ -1,6 +1,6 @@
 import Mathlib.Data.Set.Finite.Basic
 
-import PdlParallelStoring.Syntax
+import RSPDL.Syntax
 
 open Classical Program
 

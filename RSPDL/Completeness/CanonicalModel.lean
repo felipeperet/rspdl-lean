@@ -1,5 +1,5 @@
-import PdlParallelStoring.Semantics
-import PdlParallelStoring.Completeness.Lindenbaum
+import RSPDL.Semantics
+import RSPDL.Completeness.Lindenbaum
 
 open Classical Lindenbaum
 

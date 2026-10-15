@@ -1,5 +1,5 @@
-import PdlParallelStoring.Semantics
-import PdlParallelStoring.AxiomaticSystem
+import RSPDL.Semantics
+import RSPDL.AxiomaticSystem
 
 open Classical Program
 

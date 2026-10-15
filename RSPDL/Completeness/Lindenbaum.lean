@@ -1,6 +1,6 @@
 import Mathlib.Data.Finset.Max
 
-import PdlParallelStoring.Completeness.Consistency
+import RSPDL.Completeness.Consistency
 
 open Classical
 

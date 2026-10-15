@@ -1,4 +1,4 @@
-import PdlParallelStoring.Completeness.CanonicalModel
+import RSPDL.Completeness.CanonicalModel
 
 open Classical Program Lindenbaum
 

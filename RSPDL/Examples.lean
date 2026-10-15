@@ -1,4 +1,4 @@
-import PdlParallelStoring.Syntax
+import RSPDL.Syntax
 
 open Program
 

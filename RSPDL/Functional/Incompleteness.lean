@@ -1,8 +1,8 @@
 import Mathlib.Logic.Relation
 
-import PdlParallelStoring.Syntax
-import PdlParallelStoring.Functional.Semantics
-import PdlParallelStoring.Functional.AxiomaticSystem
+import RSPDL.Syntax
+import RSPDL.Functional.Semantics
+import RSPDL.Functional.AxiomaticSystem
 
 open Classical Program Formula Functional
 

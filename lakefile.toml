@@ -1,13 +1,9 @@
-name = "pdl-parallel-storing"
+name = "rspdl-lean"
 version = "0.1.0"
-defaultTargets = ["pdl-parallel-storing"]
+defaultTargets = ["RSPDL"]
 
 [[lean_lib]]
-name = "PdlParallelStoring"
-
-[[lean_exe]]
-name = "pdl-parallel-storing"
-root = "Main"
+name = "RSPDL"
 
 [[require]]
 name = "mathlib"

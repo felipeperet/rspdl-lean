@@ -1,4 +1,4 @@
-import PdlParallelStoring.AxiomaticSystem
+import RSPDL.AxiomaticSystem
 
 open Classical
 

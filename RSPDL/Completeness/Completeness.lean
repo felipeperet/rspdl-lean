@@ -1,4 +1,4 @@
-import PdlParallelStoring.Completeness.GeneratedSubmodel
+import RSPDL.Completeness.GeneratedSubmodel
 
 open Classical Lindenbaum
 
