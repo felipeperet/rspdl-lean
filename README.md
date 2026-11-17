@@ -8,7 +8,7 @@ parallel composition.
 It proves:
 
 - soundness and completeness for a relational semantics, with the axioms of the paper minus
-  Axiom 8 plus a new Axiom 12;
+  Axiom 8, which is derivable from the others, plus a new Axiom 12;
 - incompleteness of the original axioms for the functional semantics of the paper.
 
 ## Content

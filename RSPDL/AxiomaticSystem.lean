@@ -576,3 +576,229 @@ lemma list_disjunction_box_imp : ∀ {α : Program} (L : List Formula),
       apply disj_elim
       · exact box_monotonicity disj_intro_left
       · exact impl_chain ih (box_monotonicity disj_intro_right)
+
+----------------------------------------------------------------------------------------------------
+--- Axiom 8
+----------------------------------------------------------------------------------------------------
+
+/- Axiom 8 of the paper, `⟨s₁ ; r₁⟩ φ → [s₁ ; r₁] φ` and its `s₂ ; r₂` twin, is not an axiom here:
+   `unicity_derivable` and `unicity₂_derivable` derive it, together with the converse.
+-/
+
+lemma box_conj_dist {α : Program} {φ ψ : Formula} :
+    ⊢ ([α] φ) → (([α] ψ) → ([α] (φ ∧ ψ))) := by
+  have h_conj : ⊢ φ → (ψ → (φ ∧ ψ)) := Deduction.axiom' (Axiom.conjIntro φ ψ)
+  have h_nec : ⊢ [α] (φ → (ψ → (φ ∧ ψ))) := Deduction.necessitation h_conj
+  have h_step1 : ⊢ ([α] φ) → ([α] (ψ → (φ ∧ ψ))) :=
+    Deduction.modusPonens
+      h_nec
+      (Deduction.axiom' (Axiom.modalK α φ (ψ → (φ ∧ ψ))))
+  apply deduction_theorem
+  have h_box_φ : (∅ : Set Formula) ∪ {[α] φ} ⊢ [α] φ :=
+    Deduction.premise (Set.mem_union_right _ rfl)
+  have h_mid : (∅ : Set Formula) ∪ {[α] φ} ⊢ [α] (ψ → (φ ∧ ψ)) :=
+    Deduction.modusPonens h_box_φ (weakening (Set.empty_subset _) h_step1)
+  exact
+    Deduction.modusPonens
+      h_mid
+      (weakening (Set.empty_subset _) (Deduction.axiom' (Axiom.modalK α ψ (φ ∧ ψ))))
+
+lemma box_bot_to_box_neg_top {α : Program} :
+    ⊢ ([α] ⊥') → ([α] ¬ ⊤') := by
+  have h_K : ⊢ (⊥' : Formula) → (⊤' → ⊥') := Deduction.axiom' (Axiom.axiomK ⊥' ⊤')
+  have h_ni : ⊢ ((⊤' : Formula) → ⊥') → ¬ ⊤' := Deduction.axiom' (Axiom.negIntro ⊤')
+  exact box_monotonicity (impl_chain h_K h_ni)
+
+lemma modalComposition_diamond (α β : Program) (ψ : Formula) :
+    ⊢ (⟨α ; β⟩ ψ) → (⟨α⟩ (⟨β⟩ ψ)) := by
+  apply deduction_theorem
+  have h_in : (∅ : Set Formula) ∪ {⟨α ; β⟩ ψ} ⊢ ⟨α ; β⟩ ψ :=
+    Deduction.premise (Set.mem_union_right _ rfl)
+  have h_dual_comp : (∅ : Set Formula) ∪ {⟨α ; β⟩ ψ} ⊢ (⟨α ; β⟩ ψ) ↔ ¬ ([α ; β] ¬ ψ) :=
+    Deduction.axiom' (Axiom.duality (α ; β) ψ)
+  have h_neg_box_comp : (∅ : Set Formula) ∪ {⟨α ; β⟩ ψ} ⊢ ¬ ([α ; β] ¬ ψ) :=
+    Deduction.modusPonens h_in (iff_mp h_dual_comp)
+  have h_mc : (∅ : Set Formula) ∪ {⟨α ; β⟩ ψ} ⊢ ([α ; β] (¬ ψ)) ↔ ([α] ([β] (¬ ψ))) :=
+    Deduction.axiom' (Axiom.modalComposition α β (¬ ψ))
+  have h_neg_nested : (∅ : Set Formula) ∪ {⟨α ; β⟩ ψ} ⊢ ¬ ([α] ([β] (¬ ψ))) :=
+    Deduction.modusPonens h_neg_box_comp (contrapositive (iff_mpr h_mc))
+  have h_dual_β : ⊢ (⟨β⟩ ψ) ↔ ¬ ([β] ¬ ψ) := Deduction.axiom' (Axiom.duality β ψ)
+  have h_neg_dia_to_box : ⊢ (¬ (⟨β⟩ ψ)) → ([β] ¬ ψ) :=
+    impl_chain (contrapositive (iff_mpr h_dual_β)) (double_neg_elim ([β] ¬ ψ))
+  have h_box_mono₂ : ⊢ ([α] ¬ (⟨β⟩ ψ)) → ([α] ([β] ¬ ψ)) := box_monotonicity h_neg_dia_to_box
+  have h_contra_box_mono₂ : ⊢ (¬ ([α] ([β] ¬ ψ))) → ¬ ([α] ¬ (⟨β⟩ ψ)) :=
+    contrapositive h_box_mono₂
+  have h_neg_box_neg_dia : (∅ : Set Formula) ∪ {⟨α ; β⟩ ψ} ⊢ ¬ ([α] ¬ (⟨β⟩ ψ)) :=
+    Deduction.modusPonens
+      h_neg_nested
+      (weakening (Set.empty_subset _) h_contra_box_mono₂)
+  have h_dual_α : (∅ : Set Formula) ∪ {⟨α ; β⟩ ψ} ⊢ (⟨α⟩ (⟨β⟩ ψ)) ↔ ¬ ([α] ¬ (⟨β⟩ ψ)) :=
+    Deduction.axiom' (Axiom.duality α (⟨β⟩ ψ))
+  exact Deduction.modusPonens h_neg_box_neg_dia (iff_mpr h_dual_α)
+
+lemma diamond_to_modalComposition (α β : Program) (ψ : Formula) :
+    ⊢ (⟨α⟩ (⟨β⟩ ψ)) → (⟨α ; β⟩ ψ) := by
+  apply deduction_theorem
+  have h_in : (∅ : Set Formula) ∪ {⟨α⟩ (⟨β⟩ ψ)} ⊢ ⟨α⟩ (⟨β⟩ ψ) :=
+    Deduction.premise (Set.mem_union_right _ rfl)
+  have h_dual_α : (∅ : Set Formula) ∪ {⟨α⟩ (⟨β⟩ ψ)} ⊢ (⟨α⟩ (⟨β⟩ ψ)) ↔ ¬ ([α] ¬ (⟨β⟩ ψ)) :=
+    Deduction.axiom' (Axiom.duality α (⟨β⟩ ψ))
+  have h_neg_box_neg_dia : (∅ : Set Formula) ∪ {⟨α⟩ (⟨β⟩ ψ)} ⊢ ¬ ([α] ¬ (⟨β⟩ ψ)) :=
+    Deduction.modusPonens h_in (iff_mp h_dual_α)
+  have h_dual_β : ⊢ (⟨β⟩ ψ) ↔ ¬ ([β] ¬ ψ) := Deduction.axiom' (Axiom.duality β ψ)
+  have h_box_to_neg_dia : ⊢ ([β] ¬ ψ) → ¬ (⟨β⟩ ψ) :=
+    impl_chain (double_neg_intro ([β] ¬ ψ)) (contrapositive (iff_mp h_dual_β))
+  have h_box_mono : ⊢ ([α] ([β] ¬ ψ)) → ([α] ¬ (⟨β⟩ ψ)) := box_monotonicity h_box_to_neg_dia
+  have h_contra_box_mono : ⊢ (¬ ([α] ¬ (⟨β⟩ ψ))) → ¬ ([α] ([β] ¬ ψ)) := contrapositive h_box_mono
+  have h_neg_nested : (∅ : Set Formula) ∪ {⟨α⟩ (⟨β⟩ ψ)} ⊢ ¬ ([α] ([β] ¬ ψ)) :=
+    Deduction.modusPonens h_neg_box_neg_dia
+      (weakening (Set.empty_subset _) h_contra_box_mono)
+  have h_mc : (∅ : Set Formula) ∪ {⟨α⟩ (⟨β⟩ ψ)} ⊢ ([α ; β] (¬ ψ)) ↔ ([α] ([β] (¬ ψ))) :=
+    Deduction.axiom' (Axiom.modalComposition α β (¬ ψ))
+  have h_neg_comp : (∅ : Set Formula) ∪ {⟨α⟩ (⟨β⟩ ψ)} ⊢ ¬ ([α ; β] (¬ ψ)) :=
+    Deduction.modusPonens h_neg_nested (contrapositive (iff_mp h_mc))
+  have h_dual_comp : (∅ : Set Formula) ∪ {⟨α⟩ (⟨β⟩ ψ)} ⊢ (⟨α ; β⟩ ψ) ↔ ¬ ([α ; β] ¬ ψ) :=
+    Deduction.axiom' (Axiom.duality (α ; β) ψ)
+  exact Deduction.modusPonens h_neg_comp (iff_mpr h_dual_comp)
+
+lemma box_serial_to_diamond {α : Program} (φ : Formula) :
+    ⊢ (⟨α⟩ ⊤') → (([α] φ) → (⟨α⟩ φ)) := by
+  apply deduction_theorem
+  apply deduction_theorem
+  apply Deduction.modusPonens
+  · apply deduction_theorem
+    have h_neg_dia : ((∅ ∪ {⟨α⟩ ⊤'}) ∪ {[α] φ}) ∪ {¬ (⟨α⟩ φ)} ⊢ ¬ (⟨α⟩ φ) :=
+      Deduction.premise (Set.mem_union_right _ rfl)
+    have h_dual : ((∅ ∪ {⟨α⟩ ⊤'}) ∪ {[α] φ}) ∪ {¬ (⟨α⟩ φ)} ⊢ (⟨α⟩ φ) ↔ ¬ ([α] ¬ φ) :=
+      Deduction.axiom' (Axiom.duality α φ)
+    have h_dn : ((∅ ∪ {⟨α⟩ ⊤'}) ∪ {[α] φ}) ∪ {¬ (⟨α⟩ φ)} ⊢ ¬ ¬ ([α] ¬ φ) :=
+      Deduction.modusPonens h_neg_dia (contrapositive (iff_mpr h_dual))
+    have h_box_neg : ((∅ ∪ {⟨α⟩ ⊤'}) ∪ {[α] φ}) ∪ {¬ (⟨α⟩ φ)} ⊢ [α] ¬ φ :=
+      Deduction.modusPonens
+        h_dn
+        (weakening (Set.empty_subset _) (double_neg_elim ([α] ¬ φ)))
+    have h_box_φ : ((∅ ∪ {⟨α⟩ ⊤'}) ∪ {[α] φ}) ∪ {¬ (⟨α⟩ φ)} ⊢ [α] φ :=
+      Deduction.premise (Set.mem_union_left _ (Set.mem_union_right _ rfl))
+    have h_box_conj : ((∅ ∪ {⟨α⟩ ⊤'}) ∪ {[α] φ}) ∪ {¬ (⟨α⟩ φ)} ⊢ [α] (φ ∧ ¬ φ) :=
+      Deduction.modusPonens
+        h_box_neg
+        (Deduction.modusPonens
+          h_box_φ
+          (weakening (Set.empty_subset _) box_conj_dist))
+    have h_box_bot : ((∅ ∪ {⟨α⟩ ⊤'}) ∪ {[α] φ}) ∪ {¬ (⟨α⟩ φ)} ⊢ [α] ⊥' :=
+      Deduction.modusPonens
+        h_box_conj
+        (weakening (Set.empty_subset _)
+          (box_monotonicity (Deduction.axiom' (Axiom.contradiction φ))))
+    have h_dia_top : ((∅ ∪ {⟨α⟩ ⊤'}) ∪ {[α] φ}) ∪ {¬ (⟨α⟩ φ)} ⊢ ⟨α⟩ ⊤' :=
+      Deduction.premise (Set.mem_union_left _ (Set.mem_union_left _ (Set.mem_union_right _ rfl)))
+    have h_neg_box_neg_top : ((∅ ∪ {⟨α⟩ ⊤'}) ∪ {[α] φ}) ∪ {¬ (⟨α⟩ φ)} ⊢ ¬ ([α] ¬ ⊤') :=
+      Deduction.modusPonens
+        h_dia_top
+        (iff_mp (Deduction.axiom' (Axiom.duality α ⊤')))
+    have h_box_neg_top : ((∅ ∪ {⟨α⟩ ⊤'}) ∪ {[α] φ}) ∪ {¬ (⟨α⟩ φ)} ⊢ [α] ¬ ⊤' :=
+      Deduction.modusPonens
+        h_box_bot
+        (weakening (Set.empty_subset _) box_bot_to_box_neg_top)
+    exact
+      Deduction.modusPonens
+        (Deduction.modusPonens
+          h_neg_box_neg_top
+          (Deduction.modusPonens
+            h_box_neg_top
+            (Deduction.axiom' (Axiom.conjIntro ([α] ¬ ⊤') (¬ ([α] ¬ ⊤'))))))
+        (Deduction.axiom' (Axiom.contradiction ([α] ¬ ⊤')))
+  · exact Deduction.axiom' (Axiom.classicalReductio (⟨α⟩ φ))
+
+lemma diamond_s₁_r₂ :
+    ⊢ (⟨s₁ ; r₂⟩ ⊤') := by
+  have h_sri : ⊢ ([s₁ ; r₂] ⊥') → ⊥' := Deduction.axiom' (Axiom.storeRestoreId ⊥')
+  have h_contra : ⊢ (¬ ⊥') → ¬ ([s₁ ; r₂] ⊥') := contrapositive h_sri
+  have h_neg_box_bot : ⊢ ¬ ([s₁ ; r₂] ⊥') := Deduction.modusPonens top_derivable h_contra
+  have h_box_mono : ⊢ ([s₁ ; r₂] ¬ ⊤') → ([s₁ ; r₂] ⊥') := box_monotonicity (double_neg_elim ⊥')
+  have h_neg_box_neg_top : ⊢ ¬ ([s₁ ; r₂] ¬ ⊤') :=
+    Deduction.modusPonens h_neg_box_bot (contrapositive h_box_mono)
+  exact
+    Deduction.modusPonens
+      h_neg_box_neg_top
+      (iff_mpr (Deduction.axiom' (Axiom.duality (s₁ ; r₂) ⊤')))
+
+lemma diamond_s₁_r₁ :
+    ⊢ (⟨s₁ ; r₁⟩ ⊤') := by
+  have h_step1 : ⊢ ⟨s₁⟩ (⟨r₂⟩ ⊤') :=
+    Deduction.modusPonens diamond_s₁_r₂ (modalComposition_diamond s₁ r₂ ⊤')
+  have h_r₂_to_r₁ : ⊢ (⟨r₂⟩ ⊤') → (⟨r₁⟩ ⊤') := iff_mpr (Deduction.axiom' Axiom.sameDomain)
+  have h_step2 : ⊢ ⟨s₁⟩ (⟨r₁⟩ ⊤') :=
+    Deduction.modusPonens h_step1 (diamond_monotonicity h_r₂_to_r₁)
+  exact Deduction.modusPonens h_step2 (diamond_to_modalComposition s₁ r₁ ⊤')
+
+lemma diamond_s₂ :
+    ⊢ (⟨s₂⟩ ⊤') := by
+  have h₁ : ⊢ ⟨s₁⟩ (⟨r₂⟩ ⊤') :=
+    Deduction.modusPonens diamond_s₁_r₂ (modalComposition_diamond s₁ r₂ ⊤')
+  have h_top : ⊢ (⟨r₂⟩ ⊤') → ⊤' :=
+    Deduction.modusPonens top_derivable (Deduction.axiom' (Axiom.axiomK ⊤' (⟨r₂⟩ ⊤')))
+  have h₂ : ⊢ ⟨s₁⟩ ⊤' := Deduction.modusPonens h₁ (diamond_monotonicity h_top)
+  exact Deduction.modusPonens h₂ (iff_mp (Deduction.axiom' Axiom.sameDomain₂))
+
+lemma diamond_s₂_r₂ :
+    ⊢ (⟨s₂ ; r₂⟩ ⊤') := by
+  have h_box : ⊢ [s₂] (⟨r₂⟩ ⊤') :=
+    Deduction.modusPonens top_derivable (Deduction.axiom' (Axiom.temporalForward₂ ⊤'))
+  have h_dia : ⊢ ⟨s₂⟩ (⟨r₂⟩ ⊤') :=
+    Deduction.modusPonens h_box (Deduction.modusPonens diamond_s₂ (box_serial_to_diamond _))
+  exact Deduction.modusPonens h_dia (diamond_to_modalComposition s₂ r₂ ⊤')
+
+lemma box_s₁_r₁ (φ : Formula) :
+    ⊢ φ → ([s₁ ; r₁] φ) := by
+  have h_tf : ⊢ φ → ([s₁] (⟨r₁⟩ φ)) := Deduction.axiom' (Axiom.temporalForward φ)
+  have h_fR₁ : ⊢ (⟨r₁⟩ φ) → ([r₁] φ) := Deduction.axiom' (Axiom.functionalR₁ φ)
+  have h_step : ⊢ ([s₁] (⟨r₁⟩ φ)) → ([s₁] ([r₁] φ)) :=
+    Deduction.modusPonens
+      (Deduction.necessitation h_fR₁)
+      (Deduction.axiom' (Axiom.modalK s₁ (⟨r₁⟩ φ) ([r₁] φ)))
+  exact impl_chain (impl_chain h_tf h_step)
+    (iff_mpr (Deduction.axiom' (Axiom.modalComposition s₁ r₁ φ)))
+
+lemma box_s₂_r₂ (φ : Formula) :
+    ⊢ φ → ([s₂ ; r₂] φ) := by
+  have h_tf : ⊢ φ → ([s₂] (⟨r₂⟩ φ)) := Deduction.axiom' (Axiom.temporalForward₂ φ)
+  have h_fR₂ : ⊢ (⟨r₂⟩ φ) → ([r₂] φ) := Deduction.axiom' (Axiom.functionalR₂ φ)
+  have h_step : ⊢ ([s₂] (⟨r₂⟩ φ)) → ([s₂] ([r₂] φ)) :=
+    Deduction.modusPonens
+      (Deduction.necessitation h_fR₂)
+      (Deduction.axiom' (Axiom.modalK s₂ (⟨r₂⟩ φ) ([r₂] φ)))
+  exact impl_chain (impl_chain h_tf h_step)
+    (iff_mpr (Deduction.axiom' (Axiom.modalComposition s₂ r₂ φ)))
+
+lemma of_diamond_s₁_r₁ (φ : Formula) :
+    ⊢ (⟨s₁ ; r₁⟩ φ) → φ := by
+  have h_contra : ⊢ (¬ ([s₁ ; r₁] ¬ φ)) → (¬ ¬ φ) := contrapositive (box_s₁_r₁ (¬ φ))
+  have h_to_neg : ⊢ (⟨s₁ ; r₁⟩ φ) → ¬ ([s₁ ; r₁] ¬ φ) :=
+    iff_mp (Deduction.axiom' (Axiom.duality (s₁ ; r₁) φ))
+  exact impl_chain (impl_chain h_to_neg h_contra) (double_neg_elim φ)
+
+lemma of_diamond_s₂_r₂ (φ : Formula) :
+    ⊢ (⟨s₂ ; r₂⟩ φ) → φ := by
+  have h_contra : ⊢ (¬ ([s₂ ; r₂] ¬ φ)) → (¬ ¬ φ) := contrapositive (box_s₂_r₂ (¬ φ))
+  have h_to_neg : ⊢ (⟨s₂ ; r₂⟩ φ) → ¬ ([s₂ ; r₂] ¬ φ) :=
+    iff_mp (Deduction.axiom' (Axiom.duality (s₂ ; r₂) φ))
+  exact impl_chain (impl_chain h_to_neg h_contra) (double_neg_elim φ)
+
+theorem unicity_derivable (φ : Formula) :
+    ⊢ ((⟨s₁ ; r₁⟩ φ) ↔ ([s₁ ; r₁] φ)) :=
+  Deduction.modusPonens
+    (Deduction.modusPonens diamond_s₁_r₁ (box_serial_to_diamond φ))
+    (Deduction.modusPonens
+      (impl_chain (of_diamond_s₁_r₁ φ) (box_s₁_r₁ φ))
+      (Deduction.axiom' (Axiom.conjIntro ((⟨s₁ ; r₁⟩ φ) → ([s₁ ; r₁] φ))
+                                         (([s₁ ; r₁] φ) → (⟨s₁ ; r₁⟩ φ)))))
+
+theorem unicity₂_derivable (φ : Formula) :
+    ⊢ ((⟨s₂ ; r₂⟩ φ) ↔ ([s₂ ; r₂] φ)) :=
+  Deduction.modusPonens
+    (Deduction.modusPonens diamond_s₂_r₂ (box_serial_to_diamond φ))
+    (Deduction.modusPonens
+      (impl_chain (of_diamond_s₂_r₂ φ) (box_s₂_r₂ φ))
+      (Deduction.axiom' (Axiom.conjIntro ((⟨s₂ ; r₂⟩ φ) → ([s₂ ; r₂] φ))
+                                         (([s₂ ; r₂] φ) → (⟨s₂ ; r₂⟩ φ)))))
