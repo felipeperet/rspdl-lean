@@ -1,7 +1,7 @@
 import RSPDL.Semantics
 import RSPDL.Completeness.Lindenbaum
 
-open Classical Lindenbaum
+open Classical AxiomSystem Lindenbaum
 
 def canonicalFrame : Frame where
   W := MaximalConsistentSet
@@ -67,7 +67,7 @@ instance canonicalStandard : Standard₀ canonicalModel where
             cases this with
             | inl h' => left; exact ⟨h, h'⟩
             | inr h' => right; exact ⟨h, h'⟩
-        have h_deriv' : Δ'_α ∪ Δ'_β ⊢ ⊥' := h_union ▸ h_deriv
+        have h_deriv' : Δ'_α ∪ Δ'_β ⊢[corrected] ⊥' := h_union ▸ h_deriv
         haveI := h_fin
         have h_fin_set : Set.Finite Δ' := Set.toFinite Δ'
         have h_fin_β : Set.Finite Δ'_β := h_fin_set.subset (λ x hx => hx.1)
@@ -102,13 +102,13 @@ instance canonicalStandard : Standard₀ canonicalModel where
           intro χ hχ
           rewrite [Finset.mem_coe, List.mem_toFinset]
           exact h_mem_neg χ (hL_of_mem χ hχ)
-        have h_deriv_neg : Δ'_α ∪ ↑(box_list.map Formula.neg).toFinset ⊢ ⊥' :=
+        have h_deriv_neg : Δ'_α ∪ ↑(box_list.map Formula.neg).toFinset ⊢[corrected] ⊥' :=
           weakening (Set.union_subset_union_right _ h_sub_neg) h_deriv'
-        have h_disj : Δ'_α ⊢ list_disjunction box_list := neg_list_to_disj h_deriv_neg
-        have h_box_disj : Δ'_α ⊢ [β] (list_disjunction witness_list) :=
+        have h_disj : Δ'_α ⊢[corrected] list_disjunction box_list := neg_list_to_disj h_deriv_neg
+        have h_box_disj : Δ'_α ⊢[corrected] [β] (list_disjunction witness_list) :=
           Deduction.modusPonens h_disj
             (weakening (Set.empty_subset _) (list_disjunction_box_imp witness_list))
-        have h_alpha_box : Γ.val ⊢ [α] ([β] (list_disjunction witness_list)) :=
+        have h_alpha_box : Γ.val ⊢[corrected] [α] ([β] (list_disjunction witness_list)) :=
           box_of_derivation h_box_disj (λ ψ hψ => hψ.2)
         have h_comp_box : ([(α ; β)] (list_disjunction witness_list)) ∈ Γ.val := by
           apply mcs_is_closed
@@ -132,7 +132,7 @@ instance canonicalStandard : Standard₀ canonicalModel where
                 (h_ext (Set.mem_union_right _ ⟨φ, ⟨rfl, h_not⟩⟩)) ⟩
     · intro ⟨mid, hα, hβ⟩
       intro φ h_box_comp
-      have h_comp_to_nested : Γ.val ⊢ ([α ; β] φ) → ([α] [β] φ) :=
+      have h_comp_to_nested : Γ.val ⊢[corrected] ([α ; β] φ) → ([α] [β] φ) :=
         iff_mp (Deduction.axiom' (Axiom.modalComposition α β φ))
       have h_box_box : ([α] [β] φ) ∈ Γ.val :=
         mcs_is_closed (Deduction.modusPonens (Deduction.premise h_box_comp) h_comp_to_nested)
@@ -213,15 +213,15 @@ lemma existence_lemma : ∀ {Γ : MaximalConsistentSet} {α : Program} {φ : For
       cases h_sub h_mem with
       | inl h => left; exact ⟨h_mem, h⟩
       | inr h => right; exact h
-    have h_delta_phi : Δ_α ∪ {φ} ⊢ ⊥' := weakening h_sub2 h_deriv
-    have h_delta_neg : Δ_α ⊢ (¬ φ) := by
+    have h_delta_phi : Δ_α ∪ {φ} ⊢[corrected] ⊥' := weakening h_sub2 h_deriv
+    have h_delta_neg : Δ_α ⊢[corrected] (¬ φ) := by
       apply Deduction.modusPonens
       . exact deduction_theorem h_delta_phi
       . exact Deduction.axiom' (Axiom.negIntro φ)
-    have h_box_neg : Γ.val ⊢ ([α] ¬ φ) :=
+    have h_box_neg : Γ.val ⊢[corrected] ([α] ¬ φ) :=
       box_of_derivation h_delta_neg (λ ψ h => h.2)
     have h_in_Γ : ([α] ¬ φ) ∈ Γ.val := mcs_is_closed h_box_neg
-    have h_incons_Γ : Γ.val ⊢ ⊥' :=
+    have h_incons_Γ : Γ.val ⊢[corrected] ⊥' :=
       diamond_box_neg_inconsistent
         (Deduction.premise h_in)
         (Deduction.premise h_in_Γ)

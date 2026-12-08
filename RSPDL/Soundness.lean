@@ -1,435 +1,201 @@
 import RSPDL.Semantics
 import RSPDL.AxiomaticSystem
 
-open Classical Program
+open Classical Program AxiomSystem
 
 /-!
 # Soundness of RSPDL₀
 
-This module proves that every formula derivable in the RSPDL₀ axiomatic system is valid
-in every proper standard₀ model: if ⊢ φ then ⊨ φ.
-
-RSPDL₀ is a fragment of PRSPDL without iteration (*), test (?), and parallel
-composition (‖). The axiomatic system includes propositional logic, classical logic,
-standard modal axioms for composition and choice, and axioms specific to the
-store/retrieve programs (s₁, s₂, r₁, r₂).
+Every formula derivable in either system is valid: if ⊢[S] φ then ⊨ φ. For the original system
+this is Theorem 4.1 of the paper.
 -/
 
-lemma soundness_axiom_I (φ : Formula) :
-    ⊨ φ → φ := by
-  intros _ _ M _ _ w
-  simp only [satisfies, Decidable.not_not, and_not_self, not_false_eq_true]
+----------------------------------------------------------------------------------------------------
+-- Satisfaction of the Derived Operators
+----------------------------------------------------------------------------------------------------
 
-lemma soundness_axiom_K (φ ψ : Formula) :
-    ⊨ φ → ψ → φ := by
-  intros _ _ M _ _ w
-  simp only [satisfies, Decidable.not_not, not_and, Classical.not_imp]
-  intros h_sat_phi _
-  exact h_sat_phi
+variable {M : Model} {w : M.F.W} {α : Program} {φ ψ : Formula}
 
-lemma soundness_axiom_S (φ ψ χ : Formula) :
-    ⊨ (φ → ψ → χ) → (φ → ψ) → φ → χ := by
-  intros _ _ M _ _ w
-  simp only [satisfies, Decidable.not_not, not_and, Classical.not_imp]
-  intros h₁ h₂ h₃
-  have h_step₁ := h₁ h₃
-  have h_step₂ := h₂ h₃
-  exact h_step₁ h_step₂
+lemma satisfies_impl : ((M, w) ⊨ (φ → ψ)) ↔ (((M, w) ⊨ φ) → (M, w) ⊨ ψ) := by
+  simp only [satisfies, not_and, not_not]
 
-lemma soundness_conj_intro (φ ψ : Formula) :
-    ⊨ φ → ψ → φ ∧ ψ := by
-  intros _ _ M _ _ w
-  simp only [satisfies, Decidable.not_not, not_and, Classical.not_imp]
-  intros h_sat_phi h_sat_psi
-  constructor
-  . exact h_sat_phi
-  . exact h_sat_psi
+lemma satisfies_bicond : ((M, w) ⊨ (φ ↔ ψ)) ↔ (((M, w) ⊨ φ) ↔ (M, w) ⊨ ψ) := by
+  simp only [satisfies, not_and, not_not]
+  tauto
 
-lemma soundness_conj_elimL (φ ψ : Formula) :
-    ⊨ (φ ∧ ψ) → φ := by
-  intros _ _ M _ _ w
-  simp only [satisfies, not_and, Classical.not_imp, Decidable.not_not, and_imp]
-  intros h_sat_phi _
-  exact h_sat_phi
+lemma satisfies_conj : ((M, w) ⊨ (φ ∧ ψ)) ↔ ((M, w) ⊨ φ) ∧ (M, w) ⊨ ψ :=
+  Iff.rfl
 
-lemma soundness_conj_elimR (φ ψ : Formula) :
-    ⊨ (φ ∧ ψ) → ψ := by
-  intros _ _ M _ _ w
-  simp only [satisfies, not_and, Classical.not_imp, Decidable.not_not, and_imp]
-  intros _ h_sat_psi
-  exact h_sat_psi
+lemma satisfies_box : ((M, w) ⊨ [α] φ) ↔ ∀ v, M.F.R α w v → (M, v) ⊨ φ := by
+  simp only [satisfies, not_exists, not_and, not_not]
 
-lemma soundness_contradiction (φ : Formula) :
-    ⊨ (φ ∧ ¬ φ) → ⊥' := by
-  intros _ _ M _ _ w
-  simp only [satisfies, and_not_self, not_false_eq_true, not_true_eq_false, and_true]
+lemma satisfies_diamond_true : ((M, w) ⊨ ⟨α⟩ ⊤') ↔ ∃ v, M.F.R α w v := by
+  simp only [satisfies, not_false_eq_true, and_true]
 
-lemma soundness_neg_intro (φ : Formula) :
-    ⊨ (φ → ⊥') → ¬ φ := by
-  intros _ _ M _ _ w
-  simp only [satisfies, Decidable.not_not, not_false_eq_true, and_true, not_and_self]
+/-- Every tautology is true at every world of every model.
+-/
+lemma tautology_true (h : Tautology φ) (M : Model) (w : M.F.W) : (M, w) ⊨ φ := by
+  have h_eq : ∀ ψ, propositionalValue (λ χ => (M, w) ⊨ χ) ψ ↔ (M, w) ⊨ ψ := by
+    intro ψ
+    induction ψ with
+    | false => exact Iff.rfl
+    | atom _ => exact Iff.rfl
+    | neg _ ih => exact not_congr ih
+    | conj _ _ ih₁ ih₂ => exact and_congr ih₁ ih₂
+    | diamond _ _ _ => exact Iff.rfl
+  exact (h_eq φ).mp (h _)
 
-lemma soundness_neg_elim (φ : Formula) :
-    ⊨ (¬ φ) → φ → ⊥' := by
-  intros _ _ M _ _ w
-  simp only [satisfies, Decidable.not_not, not_false_eq_true, and_true, not_and_self]
-
-lemma soundness_classical_reductio (φ : Formula) :
-    ⊨ ((¬ φ) → ⊥') → φ := by
-  intros _ _ M _ _ w
-  simp only [satisfies, Decidable.not_not, not_false_eq_true, and_true, and_not_self]
-
-lemma soundness_duality (φ : Formula) :
-    ⊨ (⟨α⟩ φ) ↔ ¬ ([α] ¬ φ)  := by
-  intros _ _ M _ _ w
-  simp only
-    [ satisfies, not_exists, not_and, not_forall, Classical.not_imp, Decidable.not_not, imp_self
-    , and_self ]
-
-lemma soundness_modal_K (α : Program) (φ₁ φ₂ : Formula) :
-    ⊨ ([α] φ₁ → φ₂) → ([α] φ₁) → ([α] φ₂) := by
-  intros _ _ M _ _ w hAnd
-  obtain ⟨hSat₁, hSat₂⟩ := hAnd
-  simp only [satisfies, Decidable.not_not, not_exists, not_and] at hSat₁ hSat₂
-  simp only [not_forall] at hSat₂
-  obtain ⟨hAlphaBox, hCounterExample⟩ := hSat₂
-  obtain ⟨s, hRws, hPhi₂NotHolds⟩ := hCounterExample
-  have hPhi₁Holds : (M, s) ⊨ φ₁ := hAlphaBox s hRws
-  have hImp : ((M, s) ⊨ φ₁) → ((M, s) ⊨ φ₂) := hSat₁ s hRws
-  have hPhi₂Holds : (M, s) ⊨ φ₂ := hImp hPhi₁Holds
-  exact hPhi₂NotHolds hPhi₂Holds
-
-lemma soundness_composition (α β : Program) (φ : Formula) :
-    ⊨ ([α ; β] φ) ↔ ([α] [β] φ) := by
-  intros _ _ M _ _ w
-  constructor
-  . intro hAnd
-    obtain ⟨hAll, hEx⟩ := hAnd
-    simp only [satisfies, Decidable.not_not] at hAll hEx
-    simp only [not_exists, not_and, Decidable.not_not] at hAll
-    obtain ⟨s, hRws, t, hRst, hPhiNotHolds⟩ := hEx
-    have hReach : M.F.R (α ; β) w t := by
-      rewrite [Standard₀.comp]
-      use s
-    have hPhiHolds : (M, t) ⊨ φ := hAll t hReach
-    exact hPhiNotHolds hPhiHolds
-  . intro hSat
-    obtain ⟨hAll, hEx⟩ := hSat
-    simp only [satisfies, Decidable.not_not] at hAll hEx
-    simp only [not_exists, not_and, Decidable.not_not] at hAll
-    obtain ⟨s, hRws, hPhiNotHolds⟩ := hEx
-    have hComp : Relation.Comp (M.F.R α) (M.F.R β) w s := by
-      rewrite [← Standard₀.comp]
-      exact hRws
-    obtain ⟨t, hRwt, hRts⟩ := hComp
-    have hPhiHolds : (M, s) ⊨ φ := hAll t hRwt s hRts
-    exact hPhiNotHolds hPhiHolds
-
-lemma soundness_choice (α β : Program) (φ : Formula) :
-    ⊨ ([α ∪ β] φ) ↔ ([α] φ) ∧ ([β] φ) := by
-  intros _ _ M _ _ w
-  constructor
-  . intro hAnd
-    obtain ⟨hSat₁, hSat₂⟩ := hAnd
-    simp only [satisfies, not_exists, not_and, Decidable.not_not] at hSat₁ hSat₂
-    simp only [not_forall] at hSat₂
-    have hAlphaBox : ∀ (x : M.F.W), M.F.R α w x → (M, x) ⊨ φ := by
-      intros t hRwt
-      apply hSat₁
-      rewrite [Standard₀.choice]
-      left
-      exact hRwt
-    obtain ⟨s, hRws, hPhiNotHolds⟩ := hSat₂ hAlphaBox
-    have hPhiHolds : (M, s) ⊨ φ := by
-      apply hSat₁
-      rewrite [Standard₀.choice]
-      right
-      exact hRws
-    exact hPhiNotHolds hPhiHolds
-  . intro hAnd
-    obtain ⟨hAll, hEx⟩ := hAnd
-    simp only [satisfies, Decidable.not_not] at hAll hEx
-    simp only [not_exists, not_and, Decidable.not_not] at hAll
-    obtain ⟨s, hRws, hPhiNotHolds⟩ := hEx
-    obtain ⟨hAll₁, hAll₂⟩ := hAll
-    rewrite [Standard₀.choice] at hRws
-    cases hRws with
-    | inl hAlpha =>
-        have hPhiHolds : (M, s) ⊨ φ := hAll₁ s hAlpha
-        exact hPhiNotHolds hPhiHolds
-    | inr hBeta =>
-        have hPhiHolds : (M, s) ⊨ φ := hAll₂ s hBeta
-        exact hPhiNotHolds hPhiHolds
-
-lemma soundness_functional_r₁ (φ : Formula) :
-    ⊨ (⟨r₁⟩ φ) → ([r₁] φ) := by
-  intros _ P M _ hEq w hSat
-  subst hEq
-  simp only [satisfies, Decidable.not_not] at hSat
-  obtain ⟨h₁, h₂⟩ := hSat
-  obtain ⟨s, hRws, hSat⟩ := h₁
-  rewrite [P.r₁] at hRws
-  obtain ⟨s₁, s₂, hMem₁, hEq₁⟩ := hRws
-  obtain ⟨s', hRws', hNotSat⟩ := h₂
-  rewrite [P.r₁] at hRws'
-  obtain ⟨s₁', s₂', hMem₂, hEq₂⟩ := hRws'
-  have ⟨hs₁Eq, _⟩ := State.separated hMem₁ hMem₂
-  have s'Eq : s' = s := by rw [hEq₂, ← hs₁Eq, ← hEq₁]
-  rewrite [s'Eq] at hNotSat
-  exact hNotSat hSat
-
-lemma soundness_functional_r₂ (φ : Formula) :
-    ⊨ (⟨r₂⟩ φ) → ([r₂] φ) := by
-  intros _ P M _ hEq w hSat
-  subst hEq
-  simp only [satisfies, Decidable.not_not] at hSat
-  obtain ⟨h₁, h₂⟩ := hSat
-  obtain ⟨s, hRws, hSat⟩ := h₁
-  rewrite [P.r₂] at hRws
-  obtain ⟨s₁, s₂, hMem₁, hEq₁⟩ := hRws
-  obtain ⟨s', hRws', hNotSat⟩ := h₂
-  rewrite [P.r₂] at hRws'
-  obtain ⟨s₁', s₂', hMem₂, hEq₂⟩ := hRws'
-  have ⟨_, hs₂Eq⟩ := State.separated hMem₁ hMem₂
-  have s'Eq : s' = s := by rw [hEq₂, ← hs₂Eq, ← hEq₁]
-  rewrite [s'Eq] at hNotSat
-  exact hNotSat hSat
-
-lemma soundness_temporal_forward (φ : Formula) :
-    ⊨ φ → ([s₁] ⟨r₁⟩ φ) := by
-  intros _ P M _ hEq w hSat
-  subst hEq
-  simp only [satisfies, Decidable.not_not, not_exists, not_forall, not_and] at hSat
-  obtain ⟨hSat, hEx⟩ := hSat
-  obtain ⟨s, hRws, hAll⟩ := hEx
-  have hR : M.F.R r₁ s w := by
-    rewrite [P.s₁] at hRws
-    obtain ⟨w', t, hw_eq, hs_mem⟩ := hRws
-    rewrite [P.r₁]
-    exact ⟨w', t, hw_eq ▸ hs_mem, hw_eq⟩
-  exact hAll w hR hSat
-
-lemma soundness_temporal_backward (φ : Formula) :
-    ⊨ φ → ([r₁] ⟨s₁⟩ φ) := by
-  intros F P M PS hEq w hSat
-  subst hEq
-  simp only
-    [satisfies, Decidable.not_not, not_exists, not_and, not_forall, Classical.not_imp ] at hSat
-  obtain ⟨hSat, hEx⟩ := hSat
-  obtain ⟨s, hRws, hAll⟩ := hEx
-  have hR : M.F.R s₁ s w := by
-    rewrite [P.r₁] at hRws
-    obtain ⟨t, u, hw_mem, hs_eq⟩ := hRws
-    rewrite [P.s₁]
-    exact ⟨t, u, hs_eq, hw_mem⟩
-  exact hAll w hR hSat
-
-lemma soundness_temporal_forward₂ (φ : Formula) :
-    ⊨ φ → ([s₂] ⟨r₂⟩ φ) := by
-  intros F P M PS hEq w hSat
-  subst hEq
-  obtain ⟨hSat₁, hSat₂⟩ := hSat
-  simp only
-    [ satisfies, Decidable.not_not, not_exists, not_and, not_forall
-    , Classical.not_imp ] at hSat₁ hSat₂
-  obtain ⟨s, hRws, hAll⟩ := hSat₂
-  have hRsw : M.F.R r₂ s w := by
-    rewrite [P.s₂] at hRws
-    obtain ⟨t, u, hw_eq, hs_mem⟩ := hRws
-    rewrite [P.r₂]
-    exact ⟨t, u, hw_eq ▸ hs_mem, hw_eq⟩
-  exact hAll w hRsw hSat₁
-
-lemma soundness_temporal_backward₂ (φ : Formula) :
-    ⊨ φ → ([r₂] ⟨s₂⟩ φ) := by
-  intros F P M PS hEq w hSat
-  subst hEq
-  obtain ⟨hSat₁, hSat₂⟩ := hSat
-  simp only
-    [ satisfies, Decidable.not_not, not_exists, not_and, not_forall
-    , Classical.not_imp ] at hSat₁ hSat₂
-  obtain ⟨s, hRws, hAll⟩ := hSat₂
-  have hRsw : M.F.R s₂ s w := by
-    rewrite [P.r₂] at hRws
-    obtain ⟨t, u, hw_mem, hs_eq⟩ := hRws
-    rewrite [P.s₂]
-    exact ⟨t, u, hs_eq, hw_mem⟩
-  exact hAll w hRsw hSat₁
-
-lemma soundness_same_domain :
-    ⊨ (⟨r₁⟩ ⊤') ↔ (⟨r₂⟩ ⊤') := by
-  intros _ P M _ hEq w
-  subst hEq
-  constructor
-  . intros hSat₁
-    obtain ⟨hSat₂, hAll⟩ := hSat₁
-    simp only
-      [ satisfies, not_false_eq_true, and_true, not_exists, not_forall
-      , Decidable.not_not ] at hAll hSat₂
-    obtain ⟨s, hRws⟩ := hSat₂
-    rewrite [P.r₁] at hRws
-    obtain ⟨a, b, hw_mem, rfl⟩ := hRws
-    have hR₂ : M.F.R r₂ w b := P.r₂.mpr ⟨s, b, hw_mem, rfl⟩
-    exact hAll b hR₂
-  . intros hSat₁
-    obtain ⟨hSat₂, hAll⟩ := hSat₁
-    simp only
-      [ satisfies, not_false_eq_true, and_true, not_exists, not_forall
-      , Decidable.not_not ] at hAll hSat₂
-    obtain ⟨t, hRwt⟩ := hSat₂
-    rewrite [P.r₂] at hRwt
-    obtain ⟨a, b, hw_mem, rfl⟩ := hRwt
-    have hR₁ : M.F.R r₁ w a := P.r₁.mpr ⟨a, t, hw_mem, rfl⟩
-    exact hAll a hR₁
-
-lemma soundness_same_domain₂ :
-    ⊨ (⟨s₁⟩ ⊤') ↔ (⟨s₂⟩ ⊤') := by
-  intros _ P M _ hEq w
-  subst hEq
-  constructor
-  . intros hSat₁
-    obtain ⟨hSat₂, hAll⟩ := hSat₁
-    simp only
-      [ satisfies, not_false_eq_true, and_true, not_exists, not_forall
-      , Decidable.not_not ] at hAll hSat₂
-    obtain ⟨z, hz⟩ := State.serial w w
-    exact hAll z (P.s₂.mpr ⟨w, w, rfl, hz⟩)
-  . intros hSat₁
-    obtain ⟨hSat₂, hAll⟩ := hSat₁
-    simp only
-      [ satisfies, not_false_eq_true, and_true, not_exists, not_forall
-      , Decidable.not_not ] at hAll hSat₂
-    obtain ⟨z, hz⟩ := State.serial w w
-    exact hAll z (P.s₁.mpr ⟨w, w, rfl, hz⟩)
-
-lemma soundness_store_restore_id (φ : Formula) :
-    ⊨ ([s₁ ; r₂] φ) → φ := by
-  intros _ _ M _ _ w hAnd
-  obtain ⟨hSat, hPhiNotHolds⟩ := hAnd
-  simp only
-    [satisfies, not_exists, not_and, Decidable.not_not, not_forall, Classical.not_imp] at hSat
-  have hReach : M.F.R (s₁ ; r₂) w w := by
-    rewrite [Standard₀.comp, s₁_comp_r₂]
-    exact State.equiv.refl w
-  have hPhiHolds : (M, w) ⊨ φ := hSat w hReach
-  exact hPhiNotHolds hPhiHolds
-
-lemma soundness_store_restore_diamond (φ : Formula) :
-    ⊨ φ → ([s₁ ; r₂] ⟨s₁ ; r₂⟩ φ) := by
-  intros _ _ M _ _ w hAnd
-  obtain ⟨hPhiHolds, hSat₂⟩ := hAnd
-  simp only [satisfies, Decidable.not_not] at hPhiHolds hSat₂
-  simp only [not_exists, not_and] at hSat₂
-  obtain ⟨s, hRws, hAll⟩ := hSat₂
-  have hReach : M.F.R (s₁ ; r₂) s w := by
-    rewrite [Standard₀.comp, s₁_comp_r₂] at *
-    exact State.equiv.symm hRws
-  have hPhiNotHolds : ¬ (M, w) ⊨ φ := hAll w hReach
-  exact hPhiNotHolds hPhiHolds
-
-lemma soundness_store_restore_iterate (φ : Formula) :
-    ⊨ ([s₁ ; r₂] φ) → ([s₁ ; r₂] [s₁ ; r₂] φ) := by
-  intros _ _ M _ _ w hAnd
-  obtain ⟨hAll, hSat⟩ := hAnd
-  simp only [satisfies, Decidable.not_not] at hAll hSat
-  simp only [not_exists, not_and, Decidable.not_not] at hAll
-  obtain ⟨s, hRws, t, hRst, hPhiNotHolds⟩ := hSat
-  have hReach : M.F.R (s₁ ; r₂) w t := by
-    rewrite [Standard₀.comp, s₁_comp_r₂] at *
-    exact State.equiv.trans hRws hRst
-  have hPhiHolds : (M, t) ⊨ φ := hAll t hReach
-  exact hPhiNotHolds hPhiHolds
-
-lemma soundness_equiv_subsume (α : Program) (φ : Formula) :
-    ⊨ (([s₁ ; r₂] φ) → ([α] φ)) := by
-  intros F PF M PS hEq w hAnd
-  subst hEq
-  obtain ⟨hAll, hEx⟩ := hAnd
-  simp only
-    [satisfies, not_exists, not_and, Decidable.not_not, not_forall, Classical.not_imp]
-      at hAll hEx
-  obtain ⟨s, hRel, hPhiNotHolds⟩ := hEx
-  have hReach : M.F.R (s₁ ; r₂) w s := by
-    rw [PS.comp, s₁_comp_r₂]
-    exact Structured.respects_equiv hRel
-  exact hPhiNotHolds (hAll s hReach)
-
-lemma soundness_modus_ponens (φ₁ φ₂ : Formula) (ih₁ : ⊨ φ₁) (ih₂ : ⊨ φ₁ → φ₂) :
-    ⊨ φ₂ := by
-  intros _ _ M _ hEq w
-  have hSat : (M, w) ⊨ φ₁ := ih₁ hEq
-  have hSatInf : (M, w) ⊨ (φ₁ → φ₂) := ih₂ hEq
-  by_contra h
-  have : (¬¬ (M, w) ⊨ φ₁) ∧ ¬ (M, w) ⊨ φ₂ := by
-    constructor
-    · intro h_neg
-      exact h_neg hSat
-    · exact h
-  exact hSatInf this
-
-lemma soundness_necessitation (α : Program) (φ : Formula) (ih : ⊨ φ) :
-    ⊨ [α] φ := by
-  intros _ _ M _ hEq w hSat
-  obtain ⟨s, _, hPhiNotHolds⟩ := hSat
-  have hPhiHolds : (M, s) ⊨ φ := ih hEq
-  exact hPhiNotHolds hPhiHolds
-
-theorem soundness_general :
-    ∀ {Γ : Set Formula} {φ : Formula}, (Γ ⊢ φ) →
-    (∀ ψ ∈ Γ, ⊨ ψ) → ⊨ φ := by
-  intros _ _ h
+/-- If every axiom of S is true at every world of a model, so is everything derivable in S from
+    premises true at every world.
+-/
+lemma derivable_true {S : AxiomSystem} (M : Model)
+    (h_ax : ∀ {φ}, Axiom S φ → ∀ w : M.F.W, (M, w) ⊨ φ) :
+    ∀ {Γ : Set Formula} {φ : Formula},
+    (Γ ⊢[S] φ) →
+    (∀ ψ ∈ Γ, ∀ w : M.F.W, (M, w) ⊨ ψ) →
+    ∀ w : M.F.W, (M, w) ⊨ φ := by
+  intro Γ φ h
   induction h with
-  | premise hMem =>
-      intros hIn
-      apply hIn
-      exact hMem
-  | axiom' ax =>
-      intros
-      cases ax with
-      -- Propositional Logic Axioms
-      | axiomI => apply soundness_axiom_I
-      | axiomK => apply soundness_axiom_K
-      | axiomS => apply soundness_axiom_S
-      | conjIntro => apply soundness_conj_intro
-      | conjElimL => apply soundness_conj_elimL
-      | conjElimR => apply soundness_conj_elimR
-      | contradiction => apply soundness_contradiction
-      | negIntro => apply soundness_neg_intro
-      | negElim => apply soundness_neg_elim
-      -- Classical Logic Axiom
-      | classicalReductio => apply soundness_classical_reductio
-      -- Modal Axioms
-      | duality => apply soundness_duality
-      | modalK => apply soundness_modal_K
-      | modalComposition => apply soundness_composition
-      | modalChoice => apply soundness_choice
-      -- RSPDL₀ Specific Axioms
-      | functionalR₁ => apply soundness_functional_r₁
-      | functionalR₂ => apply soundness_functional_r₂
-      | temporalForward => apply soundness_temporal_forward
-      | temporalBackward => apply soundness_temporal_backward
-      | temporalForward₂ => apply soundness_temporal_forward₂
-      | temporalBackward₂ => apply soundness_temporal_backward₂
-      | sameDomain => apply soundness_same_domain
-      | sameDomain₂ => apply soundness_same_domain₂
-      | storeRestoreId => apply soundness_store_restore_id
-      | storeRestoreDiamond => apply soundness_store_restore_diamond
-      | storeRestoreIterate => apply soundness_store_restore_iterate
-      | equivSubsume => apply soundness_equiv_subsume
-  | modusPonens _ _ ih₁ ih₂ =>
-      intros hIn
-      apply soundness_modus_ponens
-      . exact ih₁ hIn
-      . exact ih₂ hIn
+  | premise h_mem => exact λ h_Γ => h_Γ _ h_mem
+  | axiom' h => exact λ _ => h_ax h
+  | modusPonens _ _ ih₁ ih₂ => exact λ h_Γ w => satisfies_impl.mp (ih₂ h_Γ w) (ih₁ h_Γ w)
   | necessitation _ ih =>
-      intros
-      apply soundness_necessitation
-      apply ih
-      simp only [Set.mem_empty_iff_false, IsEmpty.forall_iff, implies_true]
+      exact λ _ w => satisfies_box.mpr (λ v _ => ih (λ _ h => absurd h (Set.notMem_empty _)) v)
 
-theorem soundness : ∀ {φ : Formula},
-    (⊢ φ) →
-    (⊨ φ) := by
-  intros _ h
-  apply soundness_general h
-  simp only [Set.mem_empty_iff_false, IsEmpty.forall_iff, implies_true]
+----------------------------------------------------------------------------------------------------
+-- Proper Standard₀ Models
+----------------------------------------------------------------------------------------------------
+
+variable [P : ProperStandard₀ M]
+
+lemma R_s₁ {x y : M.F.W} : M.F.R s₁ x y ↔ ∃ t, y = x ⋆ t := by
+  rw [P.s₁]
+  exact ⟨λ ⟨_, t, h₁, h₂⟩ => ⟨t, h₁ ▸ h₂⟩, λ ⟨t, h⟩ => ⟨x, t, rfl, h⟩⟩
+
+lemma R_s₂ {x y : M.F.W} : M.F.R s₂ x y ↔ ∃ s, y = s ⋆ x := by
+  rw [P.s₂]
+  exact ⟨λ ⟨s, _, h₁, h₂⟩ => ⟨s, h₁ ▸ h₂⟩, λ ⟨s, h⟩ => ⟨s, x, rfl, h⟩⟩
+
+lemma R_r₁ {x y : M.F.W} : M.F.R r₁ x y ↔ ∃ t, x = y ⋆ t := by
+  rw [P.r₁]
+  exact ⟨λ ⟨_, t, h₁, h₂⟩ => ⟨t, h₂ ▸ h₁⟩, λ ⟨t, h⟩ => ⟨y, t, h, rfl⟩⟩
+
+lemma R_r₂ {x y : M.F.W} : M.F.R r₂ x y ↔ ∃ s, x = s ⋆ y := by
+  rw [P.r₂]
+  exact ⟨λ ⟨s, _, h₁, h₂⟩ => ⟨s, h₂ ▸ h₁⟩, λ ⟨s, h⟩ => ⟨s, y, h, rfl⟩⟩
+
+/-- R(s₁ ; r₁) and R(s₂ ; r₂) are the identity.
+-/
+lemma R_s₁_r₁ {x y : M.F.W} : M.F.R (s₁ ; r₁) x y ↔ y = x := by
+  rw [P.comp]
+  constructor
+  · rintro ⟨_, h₁, h₂⟩
+    obtain ⟨t, rfl⟩ := R_s₁.mp h₁
+    obtain ⟨t', h⟩ := R_r₁.mp h₂
+    exact ((star_inject M.F).mp h).1.symm
+  · intro h
+    rw [h]
+    exact ⟨x ⋆ x, R_s₁.mpr ⟨x, rfl⟩, R_r₁.mpr ⟨x, rfl⟩⟩
+
+lemma R_s₂_r₂ {x y : M.F.W} : M.F.R (s₂ ; r₂) x y ↔ y = x := by
+  rw [P.comp]
+  constructor
+  · rintro ⟨_, h₁, h₂⟩
+    obtain ⟨s, rfl⟩ := R_s₂.mp h₁
+    obtain ⟨s', h⟩ := R_r₂.mp h₂
+    exact ((star_inject M.F).mp h).2.symm
+  · intro h
+    rw [h]
+    exact ⟨x ⋆ x, R_s₂.mpr ⟨x, rfl⟩, R_r₂.mpr ⟨x, rfl⟩⟩
+
+/-- [s₁ ; r₂] is the universal modality.
+-/
+lemma satisfies_box_s₁_r₂ : ((M, w) ⊨ [s₁ ; r₂] φ) ↔ ∀ v, (M, v) ⊨ φ :=
+  satisfies_box.trans ⟨λ h v => h v (s₁_comp_r₂ M w v), λ h v _ => h v⟩
+
+lemma axiom_true {S : AxiomSystem} {φ : Formula} : Axiom S φ → ∀ w : M.F.W, (M, w) ⊨ φ := by
+  intro h w
+  cases h with
+  | tautology h => exact tautology_true h M w
+  | duality α φ =>
+      simp only [satisfies, not_exists, not_and, not_forall, not_not, imp_self, and_self]
+  | modalK α φ₁ φ₂ =>
+      simp only [satisfies_impl, satisfies_box]
+      exact λ h₁ h₂ v hv => h₁ v hv (h₂ v hv)
+  | modalComposition α β φ =>
+      simp only [satisfies_bicond, satisfies_box, P.comp]
+      exact ⟨λ h u hu v hv => h v ⟨u, hu, hv⟩, λ h v ⟨u, hu, hv⟩ => h u hu v hv⟩
+  | modalChoice α β φ =>
+      rw [satisfies_bicond, satisfies_conj, satisfies_box, satisfies_box, satisfies_box, P.choice]
+      exact ⟨ λ h => ⟨λ v hv => h v (Or.inl hv), λ v hv => h v (Or.inr hv)⟩
+            , λ ⟨h₁, h₂⟩ v hv => hv.elim (h₁ v) (h₂ v) ⟩
+  | functionalR₁ φ =>
+      simp only [satisfies_impl, satisfies_box]
+      rintro ⟨v, hv, h⟩ u hu
+      obtain ⟨t, rfl⟩ := R_r₁.mp hv
+      obtain ⟨t', h_eq⟩ := R_r₁.mp hu
+      rwa [((star_inject M.F).mp h_eq).1] at h
+  | functionalR₂ φ =>
+      simp only [satisfies_impl, satisfies_box]
+      rintro ⟨v, hv, h⟩ u hu
+      obtain ⟨s, rfl⟩ := R_r₂.mp hv
+      obtain ⟨s', h_eq⟩ := R_r₂.mp hu
+      rwa [((star_inject M.F).mp h_eq).2] at h
+  | temporalForward φ =>
+      simp only [satisfies_impl, satisfies_box]
+      intro h v hv
+      obtain ⟨t, rfl⟩ := R_s₁.mp hv
+      exact ⟨w, R_r₁.mpr ⟨t, rfl⟩, h⟩
+  | temporalBackward φ =>
+      simp only [satisfies_impl, satisfies_box]
+      intro h v hv
+      obtain ⟨t, rfl⟩ := R_r₁.mp hv
+      exact ⟨v ⋆ t, R_s₁.mpr ⟨t, rfl⟩, h⟩
+  | temporalForward₂ φ =>
+      simp only [satisfies_impl, satisfies_box]
+      intro h v hv
+      obtain ⟨s, rfl⟩ := R_s₂.mp hv
+      exact ⟨w, R_r₂.mpr ⟨s, rfl⟩, h⟩
+  | temporalBackward₂ φ =>
+      simp only [satisfies_impl, satisfies_box]
+      intro h v hv
+      obtain ⟨s, rfl⟩ := R_r₂.mp hv
+      exact ⟨s ⋆ v, R_s₂.mpr ⟨s, rfl⟩, h⟩
+  | sameDomain =>
+      simp only [satisfies_bicond, satisfies_diamond_true]
+      constructor
+      · rintro ⟨v, hv⟩
+        obtain ⟨t, rfl⟩ := R_r₁.mp hv
+        exact ⟨t, R_r₂.mpr ⟨v, rfl⟩⟩
+      · rintro ⟨v, hv⟩
+        obtain ⟨s, rfl⟩ := R_r₂.mp hv
+        exact ⟨s, R_r₁.mpr ⟨v, rfl⟩⟩
+  | sameDomain₂ =>
+      simp only [satisfies_bicond, satisfies_diamond_true]
+      exact ⟨λ _ => ⟨w ⋆ w, R_s₂.mpr ⟨w, rfl⟩⟩, λ _ => ⟨w ⋆ w, R_s₁.mpr ⟨w, rfl⟩⟩⟩
+  | unicity φ =>
+      simp only [satisfies_impl, satisfies_box]
+      rintro ⟨v, hv, h⟩ u hu
+      rwa [R_s₁_r₁.mp hu, ← R_s₁_r₁.mp hv]
+  | unicity₂ φ =>
+      simp only [satisfies_impl, satisfies_box]
+      rintro ⟨v, hv, h⟩ u hu
+      rwa [R_s₂_r₂.mp hu, ← R_s₂_r₂.mp hv]
+  | storeRestoreId φ =>
+      simp only [satisfies_impl, satisfies_box_s₁_r₂]
+      exact λ h => h w
+  | storeRestoreDiamond φ =>
+      simp only [satisfies_impl, satisfies_box_s₁_r₂]
+      exact λ h v => ⟨w, s₁_comp_r₂ M v w, h⟩
+  | storeRestoreIterate φ =>
+      simp only [satisfies_impl, satisfies_box_s₁_r₂]
+      exact λ h _ => h
+  | equivSubsume α φ =>
+      rw [satisfies_impl, satisfies_box_s₁_r₂, satisfies_box]
+      exact λ h v _ => h v
+
+theorem soundness : ∀ {S : AxiomSystem} {φ : Formula},
+    (⊢[S] φ) →
+    ⊨ φ := by
+  intro S φ h F _ M _ _ w
+  exact derivable_true M axiom_true h (λ _ h => absurd h (Set.notMem_empty _)) w

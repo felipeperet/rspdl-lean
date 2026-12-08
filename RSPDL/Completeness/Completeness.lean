@@ -1,20 +1,20 @@
-import RSPDL.Completeness.GeneratedSubmodel
+import RSPDL.Completeness.Unraveling
 
-open Classical Lindenbaum
+open Classical AxiomSystem Lindenbaum
 
 /-!
 # Completeness of RSPDL₀
 
-This module proves that every formula valid in all proper standard₀ models is derivable
-in the RSPDL₀ axiomatic system: if ⊨ φ then ⊢ φ.
+Every valid formula is derivable in the corrected system: if ⊨ φ then ⊢[corrected] φ.
 
-The proof follows the canonical model construction: maximal consistent sets serve as
-worlds, the canonical relation is defined via the box operator, and a generated submodel
-is used to obtain a proper standard₀ countermodel for any non-theorem.
+The proof follows the canonical model construction: maximal consistent sets serve as worlds, the
+canonical relation is defined via the box operator, a generated submodel keeps the worlds that
+[s₁ ; r₂] reaches (here Axiom 12 is used), and its unraveling is a proper standard₀ model that
+refutes any non-theorem.
 -/
 
 lemma contrapositive_completeness : ∀ {φ : Formula},
-    (¬ ⊢ φ) →
+    (¬ ⊢[corrected] φ) →
     ∃ (M : Model) (_ : ProperStandard₀ M), ¬ (M ⊨ φ) := by
   intros φ h_not_prov
   have h₁ : IsConsistent {¬ φ} := by
@@ -23,15 +23,15 @@ lemma contrapositive_completeness : ∀ {φ : Formula},
   obtain ⟨Γ, h₂⟩ := lindenbaum h₁
   have h₃ : (¬ φ) ∈ Γ.val := h₂ (Set.mem_singleton (¬ φ))
   have h₄ : φ ∉ Γ.val := λ h_in => mcs_no_contradiction h_in h₃
-  use generatedSubmodel Γ, generatedSubmodelProperStandard Γ
+  use Unraveling.model Γ, Unraveling.properStandard₀ Γ
   intro h_global_sat
-  have h_sat : (generatedSubmodel Γ, gamma_is_world Γ) ⊨ φ := h_global_sat
-  have h_in : φ ∈ (gamma_is_world Γ).val.val := submodel_truth_lemma.mp h_sat
-  exact h₄ h_in
+  have h_sat : (Unraveling.model Γ, (gamma_is_world Γ, 0)) ⊨ φ := h_global_sat
+  have h_sub : (generatedSubmodel Γ, gamma_is_world Γ) ⊨ φ := (Unraveling.truth Γ φ _).mp h_sat
+  exact h₄ (submodel_truth_lemma.mp h_sub)
 
 theorem completeness : ∀ {φ : Formula},
     (⊨ φ) →
-    (⊢ φ) := by
+    (⊢[corrected] φ) := by
   intros φ h_valid
   by_contra h_not_prov
   obtain ⟨M, _, h_not_global_sat⟩ := contrapositive_completeness h_not_prov

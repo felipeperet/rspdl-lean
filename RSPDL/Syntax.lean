@@ -2,32 +2,29 @@ import Mathlib.Logic.Equiv.List
 import Mathlib.Tactic.DeriveCountable
 
 ----------------------------------------------------------------------------------------------------
--- PRSPDL Syntax
+-- RSPDL₀ Syntax (Definitions 2.1 and 2.2, without test, iteration and parallel composition)
 ----------------------------------------------------------------------------------------------------
 
 abbrev Literal := String
 
-mutual
-  inductive Formula where
-    | false : Formula
-    | atom : Literal → Formula
-    | neg : Formula → Formula
-    | conj : Formula → Formula → Formula
-    | diamond : Program → Formula → Formula
-    deriving BEq
-  inductive Program where
-    | atomic : Literal → Program
-    | comp : Program → Program → Program
-    | choice : Program → Program → Program
-    | iter : Program → Program
-    | parallel : Program → Program → Program
-    | test : Formula → Program
-    | s₁ : Program
-    | s₂ : Program
-    | r₁ : Program
-    | r₂ : Program
-    deriving BEq
-end
+inductive Program where
+  | atomic : Literal → Program
+  | comp : Program → Program → Program
+  | choice : Program → Program → Program
+  | s₁ : Program
+  | s₂ : Program
+  | r₁ : Program
+  | r₂ : Program
+  deriving BEq
+
+inductive Formula where
+  | false : Formula
+  | atom : Literal → Formula
+  | neg : Formula → Formula
+  | conj : Formula → Formula → Formula
+  | diamond : Program → Formula → Formula
+  deriving BEq
+
 open Formula Program
 
 notation "⊥'" => false
@@ -37,9 +34,6 @@ notation:50 "⟨" α "⟩ " φ => diamond α φ
 
 infixl:80 " ; " => comp
 infixr:70 " ∪ " => choice
-postfix:max " *" => iter
-infixr:60 " ‖ " => parallel
-postfix:max " ?" => test
 
 ----------------------------------------------------------------------------------------------------
 -- Derived Logical Operators
@@ -76,20 +70,6 @@ abbrev box (α : Program) (φ : Formula) : Formula :=
 notation:50 "[" α "] " φ => box α φ
 
 ----------------------------------------------------------------------------------------------------
--- Derived Control Structures
-----------------------------------------------------------------------------------------------------
-
-/-- skip ≡ ⊤ ?
--/
-abbrev skip : Program :=
-  ⊤' ?
-
-/-- fail ≡ ⊥ ?
--/
-abbrev fail : Program :=
-  ⊥' ?
-
-----------------------------------------------------------------------------------------------------
 -- Formulae Enumeration
 ----------------------------------------------------------------------------------------------------
 
@@ -99,7 +79,7 @@ instance : Countable Char :=
 instance : Countable String :=
   Function.Injective.countable (f := String.toList) (λ _ _ h => String.ext h)
 
-deriving instance Countable for Formula, Program
+deriving instance Countable for Program, Formula
 
 noncomputable instance : Encodable Formula :=
   Encodable.ofCountable Formula

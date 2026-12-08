@@ -8,7 +8,7 @@ open Program
 -- PDL Semantics
 ----------------------------------------------------------------------------------------------------
 
-/-- A frame is a pair F = (W, {Rπ : π is a program}) where:
+/-- Definition 2.3. A frame is a pair F = (W, {Rπ : π is a program}) where:
       - W is a non-empty set,
       - Rπ ⊆ W × W, for each program π.
 -/
@@ -17,7 +17,7 @@ structure Frame where
   [nonempty : Nonempty W]
   R : Program → W → W → Prop
 
-/-- A model is a pair M = (F, V) where:
+/-- Definition 2.4. A model is a pair M = (F, V) where:
       - F is a frame,
       - V : Φ → 2^W is a valuation function mapping atomic formulae into subsets of W.
 -/
@@ -25,7 +25,7 @@ structure Model where
   F : Frame
   V : Literal → F.W → Prop
 
-/-- Satisfaction relation.
+/-- Definition 2.10. Satisfaction relation.
     (M, w) ⊨ φ holds when formula φ is true at world w in model M.
 
     (M, w) ⊨ φ is inductively defined as follows:
@@ -44,7 +44,7 @@ def satisfies (M : Model) (w : M.F.W) : Formula → Prop
 
 notation:40 "(" κ ", " s ") " " ⊨ " φ => satisfies κ s φ
 
-/-- A model is standard₀ when composition and choice have their standard PDL semantics:
+/-- Definition 2.5, for the programs of RSPDL₀. A model is standard₀ when:
       - R(α ; β) = R(α) ∘ R(β)  (relational composition),
       - R(α ∪ β)(w₁, w₂) iff R(α)(w₁, w₂) ∨ R(β)(w₁, w₂).
 -/
@@ -52,41 +52,29 @@ class Standard₀ (M : Model) where
   comp : ∀ {α β}, M.F.R (α ; β) = Relation.Comp (M.F.R α) (M.F.R β)
   choice : ∀ {α β}, M.F.R (α ∪ β) = λ w₁ w₂ => M.F.R α w₁ w₂ ∨ M.F.R β w₁ w₂
 
-/-- A model is standard when it extends Standard₀ with iteration and test:
-      - R(α *) = R(α) * (reflexive-transitive closure),
-      - R(φ ?)(w₁, w₂) iff w₁ = w₂ ∧ (M, w₁) ⊨ φ.
--/
-class Standard (M : Model) extends Standard₀ M where
-  iter : ∀ {α}, M.F.R (α *) = Relation.ReflTransGen (M.F.R α)
-  test : ∀ {φ}, M.F.R (φ ?) = λ w₁ w₂ => (w₁ = w₂) ∧ (satisfies M w₁ φ)
-
 ----------------------------------------------------------------------------------------------------
--- PRSPDL Semantics
+-- RSPDL₀ Semantics
 ----------------------------------------------------------------------------------------------------
 
-/-- A set of structured states is a triple (S, E, ⋆) where:
+/-- Definition 2.6. A set of structured states is a triple (S, E, ⋆) where:
       - S is a non-empty set,
       - E is an equivalence relation on S,
-      - ⋆ : S × S → 𝒫 (S) associates each pair of states with a set of possible combinations,
-      - ⋆ is separated: if t ∈ w ⋆ s and t ∈ w' ⋆ s', then w = w' and s = s'
-                        (each state has at most one decomposition),
-      - ⋆ is serial: for all w s, there exists t ∈ w ⋆ s
-                     (every pair of states can be combined).
+      - ⋆ : S × S → S is injective: s₁ ⋆ s₂ = t₁ ⋆ t₂ iff s₁ = t₁ and s₂ = t₂,
+        for every (s₁, s₂), (t₁, t₂) ∈ E.
 -/
 class State (S : Type) where
   [nonempty : Nonempty S]
   E : S → S → Prop
   [equiv : Equivalence E]
-  star : S → S → Set S
-  [separated : ∀ {t w s w' s'}, (t ∈ star w s) → (t ∈ star w' s') → (w = w') ∧ s = s']
-  [serial : ∀ (w s : S), ∃ t, t ∈ star w s]
+  star : S → S → S
+  inject : ∀ {s₁ s₂ t₁ t₂}, E s₁ s₂ → E t₁ t₂ → ((star s₁ s₂ = star t₁ t₂) ↔ (s₁ = t₁) ∧ s₂ = t₂)
 
 infix:50 " ≈ " => State.E
 infixr:85 " ⋆ " => State.star
 
-/-- A structured frame is a pair F = ((S, E, ⋆), {Rπ : π is a program}) where:
+/-- Definition 2.7. A structured frame is a pair F = ((S, E, ⋆), {Rπ : π is a program}) where:
       - (S, E, ⋆) is a set of structured states,
-      - Rπ ⊆ E for each program π (every transition relates equivalent states),
+      - Rπ ⊆ E for each program π,
       - (S, {Rπ}) forms a frame.
 -/
 class Structured (F : Frame) where
@@ -95,41 +83,21 @@ class Structured (F : Frame) where
 
 instance {F : Frame} [SF : Structured F] : State F.W := SF.S
 
-/-- A proper frame is a structured frame where the store/retrieve programs have their
-    intended semantics:
-      - R(s₁)(s', t') iff ∃ s t, s' = s ∧ t' ∈ s ⋆ t  (store into first coordinate),
-      - R(s₂)(s', t') iff ∃ s t, s' = t ∧ t' ∈ s ⋆ t  (store into second coordinate),
-      - R(r₁)(s', t') iff ∃ s t, s' ∈ s ⋆ t ∧ t' = s  (retrieve first coordinate),
-      - R(r₂)(s', t') iff ∃ s t, s' ∈ s ⋆ t ∧ t' = t  (retrieve second coordinate).
-
-    Note: the store programs are non-deterministic (the other coordinate can be any state, and
-    there may be multiple ways to combine two states), while the retrieve programs are deterministic
-    (each combined state has at most one decomposition, by the separated condition).
+/-- Definition 2.8, for the programs of RSPDL₀. A structured frame is proper when:
+      - R(s₁) = {(s, s ⋆ t) : s, t ∈ S},
+      - R(s₂) = {(t, s ⋆ t) : s, t ∈ S},
+      - R(r₁) = {(s ⋆ t, s) : s, t ∈ S},
+      - R(r₂) = {(s ⋆ t, t) : s, t ∈ S}.
 -/
 class Proper (F : Frame) extends Structured F where
-  s₁ : ∀ {s' t'}, F.R s₁ s' t' ↔ ∃ s t, (s' = s) ∧ t' ∈ s ⋆ t
-  s₂ : ∀ {s' t'}, F.R s₂ s' t' ↔ ∃ s t, (s' = t) ∧ t' ∈ s ⋆ t
-  r₁ : ∀ {s' t'}, F.R r₁ s' t' ↔ ∃ s t, (s' ∈ s ⋆ t) ∧ t' = s
-  r₂ : ∀ {s' t'}, F.R r₂ s' t' ↔ ∃ s t, (s' ∈ s ⋆ t) ∧ t' = t
+  s₁ : ∀ {s' t'}, F.R s₁ s' t' ↔ ∃ s t, (s' = s) ∧ t' = s ⋆ t
+  s₂ : ∀ {s' t'}, F.R s₂ s' t' ↔ ∃ s t, (s' = t) ∧ t' = s ⋆ t
+  r₁ : ∀ {s' t'}, F.R r₁ s' t' ↔ ∃ s t, (s' = s ⋆ t) ∧ t' = s
+  r₂ : ∀ {s' t'}, F.R r₂ s' t' ↔ ∃ s t, (s' = s ⋆ t) ∧ t' = t
 
-/-- A proper frame with parallel composition. Extends a proper frame with:
-      - R(π₁ ‖ π₂)(s', t') iff
-        ∃ s₁ t₁ s₂ t₂, s' ∈ s₁ ⋆ t₁ ∧ t' ∈ s₂ ⋆ t₂ ∧ R(π₁)(s₁, s₂) ∧ R(π₂)(t₁, t₂).
--/
-class ProperParallel (F : Frame) extends Proper F where
-  parallel : ∀ {π₁ π₂ s' t'}, F.R (π₁ ‖ π₂) s' t' ↔
-    ∃ s₁ t₁ s₂ t₂, (s' ∈ s₁ ⋆ t₁) ∧ (t' ∈ s₂ ⋆ t₂) ∧ F.R π₁ s₁ s₂ ∧ F.R π₂ t₁ t₂
-
-/-- A proper standard₀ model: a proper frame equipped with a valuation, where composition
-    and choice have their standard PDL semantics. This is the semantic class for RSPDL₀.
+/-- Definition 2.9, for RSPDL₀: a proper standard₀ model.
 -/
 class ProperStandard₀ (M : Model) extends Standard₀ M, Proper M.F
-
-/-- A proper parallel standard model: a proper frame with parallel composition, equipped with
-    a valuation, where all program constructors (composition, choice, iteration, test, and
-    parallel composition) have their standard semantics. This is the semantic class for PRSPDL.
--/
-class ProperParallelStandard (M : Model) extends Standard M, ProperParallel M.F
 
 /-- Global satisfaction: φ is globally satisfied in M when (M, w) ⊨ φ for every world w.
 -/
@@ -153,32 +121,27 @@ def valid (φ : Formula) : Prop :=
 
 notation:40 "⊨ " φ => valid φ
 
-/-- Semantic equivalence: φ₁ ≡ φ₂ when φ₁ ↔ φ₂ is valid.
--/
-def semEquiv (φ₁ φ₂ : Formula) : Prop :=
-  ⊨ (φ₁ ↔ φ₂)
+----------------------------------------------------------------------------------------------------
+-- Consequences of the Definitions
+----------------------------------------------------------------------------------------------------
 
-infixl:50 " ≡ " => semEquiv
-
-/-- Storing into the first coordinate and then retrieving the second coordinate relates exactly
-    the E-equivalent states.
+/-- In a proper frame E relates every two states: s R(s₁) s ⋆ t and t R(s₂) s ⋆ t, and
+    R(s₁), R(s₂) ⊆ E.
 -/
-@[simp]
-lemma s₁_comp_r₂ (F : Frame) [P : Proper F] : ∀ {s t : F.W},
-    Relation.Comp (F.R s₁) (F.R r₂) s t ↔ s ≈ t := by
-  intros s t
-  constructor
-  . intro hcomp
-    obtain ⟨z, hs₁, hr₂⟩ := hcomp
-    rewrite [P.s₁] at hs₁
-    rewrite [P.r₂] at hr₂
-    obtain ⟨a, b, rfl, hz_mem⟩ := hs₁
-    obtain ⟨c, d, hz_mem₂, rfl⟩ := hr₂
-    have ⟨_, h_eq⟩ := State.separated hz_mem hz_mem₂
-    subst h_eq
-    have h₁ : s ≈ z := Structured.respects_equiv (P.s₁.mpr ⟨s, b, rfl, hz_mem⟩)
-    have h₂ : b ≈ z := Structured.respects_equiv (P.s₂.mpr ⟨s, b, rfl, hz_mem⟩)
-    exact State.equiv.trans h₁ (State.equiv.symm h₂)
-  . intro _
-    obtain ⟨z, hz⟩ := State.serial s t
-    exact ⟨z, P.s₁.mpr ⟨s, t, rfl, hz⟩, P.r₂.mpr ⟨s, t, hz, rfl⟩⟩
+lemma E_total (F : Frame) [P : Proper F] (s t : F.W) : s ≈ t :=
+  have h₁ : s ≈ (s ⋆ t) := Structured.respects_equiv (P.s₁.mpr ⟨s, t, rfl, rfl⟩)
+  have h₂ : t ≈ (s ⋆ t) := Structured.respects_equiv (P.s₂.mpr ⟨s, t, rfl, rfl⟩)
+  State.equiv.trans h₁ (State.equiv.symm h₂)
+
+/-- So, in a proper frame, ⋆ is injective on every pair of states.
+-/
+lemma star_inject (F : Frame) [Proper F] {s₁ s₂ t₁ t₂ : F.W} :
+    (s₁ ⋆ s₂ = t₁ ⋆ t₂) ↔ (s₁ = t₁) ∧ s₂ = t₂ :=
+  State.inject (E_total F s₁ s₂) (E_total F t₁ t₂)
+
+/-- Storing into the first coordinate and then recovering the second one relates every two states:
+    s R(s₁) s ⋆ t R(r₂) t.
+-/
+lemma s₁_comp_r₂ (M : Model) [P : ProperStandard₀ M] (s t : M.F.W) : M.F.R (s₁ ; r₂) s t := by
+  rw [P.comp]
+  exact ⟨s ⋆ t, P.s₁.mpr ⟨s, t, rfl, rfl⟩, P.r₂.mpr ⟨s, t, rfl, rfl⟩⟩

@@ -1,46 +1,46 @@
-import RSPDL.AxiomaticSystem
+import RSPDL.Models
 
-open Classical
+open Classical AxiomSystem
 
 def IsConsistent (Γ : Set Formula) : Prop :=
-  ¬ (Γ ⊢ ⊥')
+  ¬ (Γ ⊢[corrected] ⊥')
 
 def IsMaximalConsistent (Γ : Set Formula) : Prop :=
   IsConsistent Γ ∧
   ∀ {φ}, (φ ∉ Γ) → ¬ IsConsistent (Γ ∪ {φ})
 
 lemma deduction_consistency_aux : ∀ {Γ : Set Formula} {φ : Formula},
-    (Γ ⊢ φ) ↔ ¬ IsConsistent (Γ ∪ {¬ φ}) := by
+    (Γ ⊢[corrected] φ) ↔ ¬ IsConsistent (Γ ∪ {¬ φ}) := by
   intros Γ φ
   constructor
   . intros h_deriv h_consist
     apply h_consist
-    have h₁ : Γ ∪ {¬ φ} ⊢ φ := monotonicity h_deriv
-    have h₂ : Γ ∪ {¬ φ} ⊢ ¬ φ := by
+    have h₁ : Γ ∪ {¬ φ} ⊢[corrected] φ := monotonicity h_deriv
+    have h₂ : Γ ∪ {¬ φ} ⊢[corrected] ¬ φ := by
       apply Deduction.premise
       simp only [Set.union_singleton, Set.mem_insert_iff, true_or]
-    have h₃ : Γ ∪ {¬ φ} ⊢ φ ∧ ¬ φ := by
-      have h_ax : (Γ ∪ {¬ φ}) ⊢ (φ → ((¬ φ) → (φ ∧ (¬ φ)))) := by
+    have h₃ : Γ ∪ {¬ φ} ⊢[corrected] φ ∧ ¬ φ := by
+      have h_ax : (Γ ∪ {¬ φ}) ⊢[corrected] (φ → ((¬ φ) → (φ ∧ (¬ φ)))) := by
         apply Deduction.axiom'
         apply Axiom.conjIntro
-      have h_step : (Γ ∪ {¬ φ}) ⊢ ((¬ φ) → (φ ∧ (¬ φ))) := by
+      have h_step : (Γ ∪ {¬ φ}) ⊢[corrected] ((¬ φ) → (φ ∧ (¬ φ))) := by
         exact Deduction.modusPonens h₁ h_ax
       exact Deduction.modusPonens h₂ h_step
-    have h₄ : Γ ∪ {¬ φ} ⊢ ((φ ∧ (¬ φ)) → ⊥') := by
+    have h₄ : Γ ∪ {¬ φ} ⊢[corrected] ((φ ∧ (¬ φ)) → ⊥') := by
       apply Deduction.axiom'
       apply Axiom.contradiction
     exact Deduction.modusPonens h₃ h₄
   . intros h_inconsistent
     rewrite [IsConsistent, Decidable.not_not] at h_inconsistent
-    have h_imp : Γ ⊢ ((¬ φ) → ⊥') := deduction_theorem h_inconsistent
+    have h_imp : Γ ⊢[corrected] ((¬ φ) → ⊥') := deduction_theorem h_inconsistent
     apply Deduction.modusPonens h_imp
     apply Deduction.axiom'
     apply Axiom.classicalReductio
 
 lemma deduction_consistency : ∀ {φ : Formula},
-    ((⊢ φ) ↔ ¬ IsConsistent {¬ φ}) := by
+    ((⊢[corrected] φ) ↔ ¬ IsConsistent {¬ φ}) := by
   intros φ
-  have h : (∅ ⊢ φ) ↔ ¬ IsConsistent (∅ ∪ {¬ φ}) := @deduction_consistency_aux ∅ φ
+  have h : (∅ ⊢[corrected] φ) ↔ ¬ IsConsistent (∅ ∪ {¬ φ}) := @deduction_consistency_aux ∅ φ
   rewrite [Set.empty_union] at h
   exact h
 
@@ -54,16 +54,16 @@ lemma mcs_no_contradiction : ∀ {Γ : MaximalConsistentSet} {φ : Formula},
   simp only [MaximalConsistentSet] at Γ
   obtain ⟨h_consistent, _⟩ := Γ.property
   apply h_consistent
-  have h_derives_phi : Γ ⊢ φ := Deduction.premise h_phi_in
-  have h_derives_not_phi : Γ ⊢ ¬ φ := Deduction.premise h_not_phi_in
-  have h_conj : Γ ⊢ (φ ∧ ¬ φ) := by
-    have h_conj_intro : Γ ⊢ (φ → (¬ φ) → (φ ∧ ¬ φ)) := by
+  have h_derives_phi : Γ ⊢[corrected] φ := Deduction.premise h_phi_in
+  have h_derives_not_phi : Γ ⊢[corrected] ¬ φ := Deduction.premise h_not_phi_in
+  have h_conj : Γ ⊢[corrected] (φ ∧ ¬ φ) := by
+    have h_conj_intro : Γ ⊢[corrected] (φ → (¬ φ) → (φ ∧ ¬ φ)) := by
       apply Deduction.axiom'
       apply Axiom.conjIntro
-    have h_step : Γ ⊢ (¬ φ) → (φ ∧ ¬ φ) :=
+    have h_step : Γ ⊢[corrected] (¬ φ) → (φ ∧ ¬ φ) :=
       Deduction.modusPonens h_derives_phi h_conj_intro
     exact Deduction.modusPonens h_derives_not_phi h_step
-  have h_contra_intro : Γ ⊢ ((φ ∧ ¬ φ) → ⊥') := by
+  have h_contra_intro : Γ ⊢[corrected] ((φ ∧ ¬ φ) → ⊥') := by
     apply Deduction.axiom'
     apply Axiom.contradiction
   exact Deduction.modusPonens h_conj h_contra_intro
@@ -103,14 +103,14 @@ lemma mcs_complete : ∀ {Γ : MaximalConsistentSet} {φ : Formula},
   | inr h => exact h_incons_neg_phi h
 
 lemma mcs_is_closed : ∀ {Γ : MaximalConsistentSet} {φ : Formula},
-    (Γ.val ⊢ φ) →
+    (Γ.val ⊢[corrected] φ) →
     φ ∈ Γ.val := by
   intros Γ φ h_deriv
   by_contra h_not_in
   obtain ⟨h_cons, h_max⟩ := Γ.property
   have h_phi_incons : ¬ IsConsistent (Γ.val ∪ {φ}) := h_max h_not_in
   rewrite [IsConsistent, not_not] at h_phi_incons
-  have h_cut : Γ.val ⊢ ⊥' := cut_admissibility h_deriv h_phi_incons
+  have h_cut : Γ.val ⊢[corrected] ⊥' := cut_admissibility h_deriv h_phi_incons
   exact h_cons h_cut
 
 lemma false_not_in_mcs : ∀ {Γ : MaximalConsistentSet}, Formula.false ∉ Γ.val := by
@@ -137,35 +137,5 @@ lemma list_conjunction_in_mcs : ∀ {Γ : MaximalConsistentSet} {L : List Formul
 def canonicalRelation (α : Program) (Γ Δ : MaximalConsistentSet) : Prop :=
   ∀ {φ}, (([α] φ) ∈ Γ.val) → φ ∈ Δ.val
 
-def semantic_interpretation : Formula → Prop
-  | .false => False
-  | .atom _ => True
-  | .neg φ => ¬ semantic_interpretation φ
-  | .conj φ ψ => semantic_interpretation φ ∧ semantic_interpretation ψ
-  | .diamond _ φ => semantic_interpretation φ
-
-lemma semantic_interpretation_sound : ∀ {Γ : Set Formula} {φ : Formula},
-    (Γ ⊢ φ) →
-    (∀ ψ ∈ Γ, semantic_interpretation ψ) →
-    semantic_interpretation φ := by
-  intros _ _ h
-  induction h with
-  | premise h_mem =>
-      intro h_all
-      exact h_all _ h_mem
-  | axiom' h_ax =>
-      intro _
-      cases h_ax <;> simp only [semantic_interpretation] <;> tauto
-  | modusPonens _ _ ih₁ ih₂ =>
-      intro h_all
-      have h1 := ih₁ h_all
-      have h2 := ih₂ h_all
-      simp only [semantic_interpretation] at h2
-      tauto
-  | necessitation _ ih =>
-      intro _
-      rewrite [semantic_interpretation]
-      exact not_not.mpr (ih (by simp))
-
 lemma empty_consistent : IsConsistent ∅ :=
-  λ h => semantic_interpretation_sound h (by simp)
+  consistent

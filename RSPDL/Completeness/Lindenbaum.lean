@@ -2,7 +2,7 @@ import Mathlib.Data.Finset.Max
 
 import RSPDL.Completeness.Consistency
 
-open Classical
+open Classical AxiomSystem
 
 namespace Lindenbaum
 
@@ -54,8 +54,8 @@ lemma max_extends : ∀ {Γ : Set Formula}, Γ ⊆ max Γ := by
   exact h_in
 
 lemma derivation_finite_support : ∀ {Γ : Set Formula} {φ : Formula},
-    (Γ ⊢ φ) →
-    ∃ (Δ : Set Formula), Finite Δ ∧ (Δ ⊆ Γ) ∧ (Δ ⊢ φ) := by
+    (Γ ⊢[corrected] φ) →
+    ∃ (Δ : Set Formula), Finite Δ ∧ (Δ ⊆ Γ) ∧ (Δ ⊢[corrected] φ) := by
   intros _ _ h_deriv
   induction h_deriv with
   | @premise _ φ h_mem =>
@@ -179,7 +179,7 @@ lemma max_is_maximal_consistent : ∀ {Γ : Set Formula},
   . intro h_inconsistent
     obtain ⟨Δ, h_finite, h_sub, h_deriv⟩ := derivation_finite_support h_inconsistent
     obtain ⟨n, h_sub_delta⟩ := finite_subset_in_some_delta h_finite h_sub
-    have h_delta_inconsistent : delta Γ n ⊢ ⊥' := weakening h_sub_delta h_deriv
+    have h_delta_inconsistent : delta Γ n ⊢[corrected] ⊥' := weakening h_sub_delta h_deriv
     have h_delta_consistent : IsConsistent (delta Γ n) :=
       delta_preserves_consistency h_consistent
     exact h_delta_consistent h_delta_inconsistent
@@ -201,10 +201,10 @@ lemma max_is_maximal_consistent : ∀ {Γ : Set Formula},
         intros ψ ψ_in
         simp only [max, Set.mem_iUnion]
         exists n
-      have h_delta_derives_false : delta Γ n ∪ {φ} ⊢ ⊥' := by
+      have h_delta_derives_false : delta Γ n ∪ {φ} ⊢[corrected] ⊥' := by
         simp only [IsConsistent, Set.insert_eq, not_not] at h_cons
         exact h_cons
-      have h_max_derives_false : max Γ ∪ {φ} ⊢ ⊥' := by
+      have h_max_derives_false : max Γ ∪ {φ} ⊢[corrected] ⊥' := by
         apply weakening (Γ := delta Γ n ∪ {φ})
         . simp only [Set.subset_def]
           intros ψ ψ_in
